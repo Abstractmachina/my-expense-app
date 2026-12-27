@@ -4,11 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-`my-expense-app` is a mobile-first Expo (React Native) app for tracking personal expenses. It targets iOS and Android from one codebase.
+`my-expense-app` is a mobile-first Expo (React Native) app for tracking personal expenses and productive hours. It targets iOS and Android from one codebase. The backend is a Payload CMS instance.
 
-Current state: this is early-stage. The project is still the Expo starter template plus a working auth gate. The setup screen asks the user to paste a personal API key, which is stored on the device. There are no expense screens, data models, or backend calls yet. The intended backend is a Payload CMS instance that will hold the user's expense data.
+Current state:
 
-Expect new work to add expense entry and listing screens, and API calls to Payload authenticated with the stored key.
+- **Overview** (home tab): summary figures for the current month's expenses.
+- **Expenses**: monthly list by date or category, plus add, edit and delete, all stored in Payload. The batch "Change Category" action is not finished: `updateExpenses()` always throws until its endpoint exists.
+- **Hours**: log productive hours by painting a day grid, with a week summary. Stored only on the device until its Payload collection exists.
 
 ## Behavior Guidelines
 
@@ -34,29 +36,44 @@ Expect new work to add expense entry and listing screens, and API calls to Paylo
 Package manager is pnpm (`pnpm-lock.yaml`). Scripts are thin wrappers around `expo`.
 
 - `pnpm start` — Expo dev server; press `a`, `i`, or `w` in the terminal to open a target.
-- `pnpm android` / `pnpm ios` — start with a specific target.
-- Type check: `pnpm exec tsc --noEmit` (currently passes clean). This is the only verification tool that works today.
+- `pnpm android` / `pnpm ios` — `expo run:*`: builds and installs a **debug** app. It has no JS bundle inside, so without a running Metro server it stays on the splash screen.
+- `pnpm exec expo run:android --variant release` — builds and installs a standalone app that runs without Metro.
+- Type check: `pnpm exec tsc --noEmit`. Two known errors: `src/components/animated/Loader.tsx`, and `src/hooks/use-theme.ts` (deprecated). Anything else is new.
 - `pnpm lint` does not work yet: there is no ESLint config and no ESLint dependency, so `expo lint` will prompt for setup.
-- `pnpm test` runs Jest (`jest-expo` preset). Single file: `pnpm test -- path/to/file.test.ts`. Pattern: `pnpm test -- -t "name"`.
+- `pnpm test` runs Jest (`jest-expo` preset). Single file: `pnpm test path/to/file.test.ts`. Pattern: `pnpm test -t "name"`. Packages that ship ES modules must be added to `transformIgnorePatterns` in `package.json`, or mocked in the test.
 - `pnpm reset-project` moves the starter code out of `src/app`. Don't run it unless the user asks.
 
 ## Architecture
 
-**Routing.** expo-router with file-based routes under `src/app`. `package.json` sets `main` to `expo-router/entry`. `app.json` enables `typedRoutes` and `reactCompiler`. `src/app/index.tsx` and `src/app/explore.tsx` are still starter-template screens.
+**Routing.** expo-router with file-based routes under `src/app`. `package.json` sets `main` to `expo-router/entry`. `app.json` enables `typedRoutes` and `reactCompiler`. The tabs are in `src/app/(tabs)/`: `index`, `expenses` and `hours`. `src/app/edit-expense.tsx` is a modal over them (`?id=<id>` edits, no id adds). Route files stay thin; screens live in `src/components/screens/`.
 
 **Auth gate (the core flow).** `src/app/_layout.tsx` reads the SecureStore key `backend_api_key` once, on mount:
 
 - No key: renders `<Slot />` and redirects to `/setup` (`src/app/setup.tsx`), which saves the key to SecureStore.
-- Key present: renders `<AppTabs />` (`src/components/app-tabs.tsx`, a `NativeTabs` with `index`, `explore` and `expenses`) and redirects away from `/setup`.
+- Key present: renders a `Stack` with the tabs (`src/components/app-tabs.tsx`, a `NativeTabs`) and the `edit-expense` modal, and redirects away from `/setup`.
 - Setup verifies the key with `verifyApiKey()` (`src/auth/payload.ts`) before saving it. On success it calls `useApiKeySaved()` (`src/auth/api-key-context.tsx`), which the layout provides to set `hasKey` immediately, so no restart is needed.
-- The verify endpoint (`/api/verify-user`) is a placeholder until the Payload route exists.
+- Setup also stores `user_name` and `user_email` from the verify response (`/api/verify-user`) in SecureStore.
 
-**Backend.** The backend is Payload CMS. The app reads `EXPO_PUBLIC_BACKEND_URL` from `.env`; Expo only exposes `EXPO_PUBLIC_*` variables to client code. Currently only `verifyApiKey()` calls it, and the app has no other API calls.
+**Data layer.** Server state goes through React Query. The `QueryClient` is in `src/app/_layout.tsx`. `src/lib/` is split by role:
 
-**Theming and platform split.**
+- `fetchers/` reads and `serverActions/` writes. Expense and hours data is only read or written here, never from a screen; auth is separate.
+- `queries/` and `mutations/` wrap them in hooks for the screens.
+- Payload requests send `Authorization: users API-Key <key>`, with the key read from SecureStore. Document types are in `src/payload-types.ts`.
 
-- Design tokens live in `src/constants/theme.ts` (`Colors`, `Spacing`, `MaxContentWidth`, `BottomTabInset`).
-- Use `useTheme()` from `src/hooks/use-theme.ts` and the `ThemedText` / `ThemedView` components rather than hardcoded colors.
-- There is no web target. Don't add `.web.ts` / `.web.tsx` siblings; the deprecated ones (`app-tabs.web.tsx`, `animated-icon.web.tsx`, `use-color-scheme.web.ts`) are slated for manual removal.
+**Backend URL.** The app reads `EXPO_PUBLIC_BACKEND_URL` from `.env.local` (gitignored). Expo only exposes `EXPO_PUBLIC_*` variables to client code.
+
+**Hours.** The screen is in `src/components/screens/hours/`, its pure logic in `src/util/hours/`.
+
+- A day is 96 quarter-hour slots (`DaySlots` in `src/lib/types/hours.ts`), each a category or null, saved as JSON in SecureStore under `hours_<yyyy-mm-dd>`.
+- To link Payload, replace the storage calls in `src/lib/fetchers/hoursFetchers.ts` and `src/lib/serverActions/hoursActions.ts`. Hours already on the device need a one-time upload. Also review `staleTime: Infinity` in `hoursQueries.ts`, which assumes only this app writes hours.
+- Dragging the cells paints; dragging the hour numbers scrolls. Keep these two gestures separate.
+
+**Theming.**
+
+- Colors are CSS variables in `src/global.css`, exposed as Tailwind classes in `tailwind.config.js` and used through NativeWind. `src/lib/theme.ts` mirrors the main palette, and a test checks that they match. `src/constants/theme.ts` only holds layout constants.
+- Use `ThemedText` / `ThemedView` and the Tailwind classes rather than hardcoded colors. `useTheme()` is deprecated.
+- The light palette (`bg-*`, `fg-*`, `primary-300` and so on) is still placeholder magenta. The `hours-*` colors are the same in both schemes, because that screen is always dark.
+- Write category color classes out in full (`CATEGORY_COLORS`, `HOUR_COLORS`), so Tailwind generates them.
+- There is no web target. Don't add `.web.ts` / `.web.tsx` siblings.
 
 **Path aliases.** `@/*` maps to `src/*` and `@/assets/*` maps to `assets/*` (see `tsconfig.json`).
