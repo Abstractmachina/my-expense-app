@@ -15,6 +15,11 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Label>Expenses</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="creditcard" md="credit_card" />
       </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="hours">
+        <NativeTabs.Trigger.Label>Hours</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="clock" md="schedule" />
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }

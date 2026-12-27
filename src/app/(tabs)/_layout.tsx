@@ -1,7 +1,7 @@
 import AppTabs from "@/components/app-tabs";
 
 /**
- * Layout for the tab group: Home, Explore and Expenses.
+ * Layout for the tab group: Home, Expenses and Hours.
  *
  * @returns The native tab bar.
  */

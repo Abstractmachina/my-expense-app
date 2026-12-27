@@ -58,6 +58,19 @@
     --tertiary-300: 255 0 255;
     --tertiary-400: 255 0 255;
     --tertiary-500: 255 0 255;
+    /* Hours screen. It is dark in both schemes, so these have no .dark override. */
+    --hours-accent: 212 255 58;
+    --hours-ink: 10 10 10;
+    --hours-text: 242 242 242;
+    --hours-muted: 166 166 166;
+    --hours-cell: 34 34 34;
+    --hours-locked: 13 13 13;
+    --hours-surface: 22 22 22;
+    --hours-line: 42 42 42;
+    --hours-phd: 59 130 246;
+    --hours-coding: 232 106 31;
+    --hours-reading: 214 95 192;
+    --hours-admin: 31 168 122;
   }
 
   .dark:root {
