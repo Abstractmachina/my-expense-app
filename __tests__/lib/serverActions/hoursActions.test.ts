@@ -1,18 +1,28 @@
-import * as SecureStore from 'expo-secure-store';
-
+import { payloadRequest } from '@/lib/payloadRequest';
 import { saveHoursDay } from '@/lib/serverActions/hoursActions';
 import { emptyDay, fillSlots } from '@/util/hours/slots';
 
-jest.mock('expo-secure-store', () => ({ setItemAsync: jest.fn() }));
+jest.mock('@/lib/payloadRequest', () => ({ payloadRequest: jest.fn() }));
+
+const request = jest.mocked(payloadRequest);
+const slots = fillSlots(emptyDay(), 36, 39, 1);
+const blocks = [{ start: 540, end: 600, category: 1 }];
 
 describe('saveHoursDay', () => {
-  it('stores the day under its date, within the 2048 bytes SecureStore is safe for', async () => {
-    const day = fillSlots(emptyDay(), 0, 95, 'Reading');
-    await saveHoursDay('2026-12-22', day);
+  beforeEach(() => request.mockReset());
 
-    const [key, value] = jest.mocked(SecureStore.setItemAsync).mock.calls[0];
-    expect(key).toBe('hours_2026-12-22');
-    expect(JSON.parse(value)).toEqual(day);
-    expect(value.length).toBeLessThan(2048);
+  it('updates the day by its date', async () => {
+    request.mockResolvedValue({ docs: [{ id: 7 }] });
+    await saveHoursDay('2026-12-22', slots);
+    expect(request).toHaveBeenCalledTimes(1);
+    const [path, method, body] = request.mock.calls[0];
+    expect(decodeURIComponent(path)).toBe('hours?where[date][equals]=2026-12-22&depth=0');
+    expect([method, body]).toEqual(['PATCH', { blocks }]);
+  });
+
+  it('creates a day that does not exist yet', async () => {
+    request.mockResolvedValue({ docs: [] });
+    await saveHoursDay('2026-12-22', slots);
+    expect(request).toHaveBeenLastCalledWith('hours?depth=0', 'POST', { date: '2026-12-22', blocks });
   });
 });

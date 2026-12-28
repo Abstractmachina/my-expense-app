@@ -1,56 +1,77 @@
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { ThemedText } from "@/components/styled-components/themed-text";
-import { HOUR_CATEGORIES, HourCategory } from "@/lib/types/hours";
+import { HourCategory } from "@/payload-types";
+import { needsWhiteText } from "@/util/hours/colors";
 import { cn } from "@/util/ui";
-import { HOUR_COLORS } from "./HOUR_COLORS";
+
+const BUTTON = "h-[60px] min-w-14 items-center justify-center gap-[7px] rounded-[18px] bg-hours-surface px-1";
 
 type Props = {
-  /** The selected category; null is the eraser. */
-  brush: HourCategory | null;
-  setBrush: (brush: HourCategory | null) => void;
+  /** The categories that can be painted. */
+  categories: HourCategory[];
+  /** The id of the selected category; null is the eraser, undefined is nothing. */
+  brush: number | null | undefined;
+  setBrush: (brush: number | null) => void;
 };
 
 /**
- * Picks what a drag paints: one of the categories, or the eraser.
+ * Picks what a drag paints: one of the categories, or the eraser. The categories scroll sideways if they do not fit.
  *
- * @param props - The selected brush and its setter.
+ * @param props - The categories, the selected brush and its setter.
  * @returns The row of brush buttons.
  */
-const BrushBar = ({ brush, setBrush }: Props) => {
+const BrushBar = ({ categories, brush, setBrush }: Props) => {
+  const isErasing = brush === null;
   return (
-    <View className="flex-row gap-2">
-      {[...HOUR_CATEGORIES, null].map((category) => {
-        const isActive = brush === category;
-        return (
-          <Pressable
-            key={category ?? "Erase"}
-            onPress={() => setBrush(category)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: isActive }}
-            className={cn(
-              "h-[60px] flex-1 items-center justify-center gap-[7px] rounded-[18px] bg-hours-surface",
-              isActive && (category ? HOUR_COLORS[category] : "bg-hours-text"),
-            )}
-          >
-            <View
-              className={cn(
-                "size-3.5 rounded",
-                category
-                  ? isActive ? "bg-hours-ink" : HOUR_COLORS[category]
-                  : cn("border-2", isActive ? "border-hours-ink" : "border-hours-muted"),
-              )}
-            />
-            <ThemedText
-              type="small"
-              numberOfLines={1}
-              className={cn("font-semibold", isActive ? "text-hours-ink" : "text-hours-text")}
+    <View className="h-[60px] flex-row gap-2">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        className="flex-1"
+        contentContainerClassName="grow gap-2"
+      >
+        {categories.map(({ id, label, color }) => {
+          const isActive = brush === id;
+          const isWhite = isActive && needsWhiteText(color);
+          return (
+            <Pressable
+              key={id}
+              onPress={() => setBrush(id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isActive }}
+              className={cn(BUTTON, "max-w-32 grow basis-0")}
+              style={isActive && { backgroundColor: color }}
             >
-              {category ?? "Erase"}
-            </ThemedText>
-          </Pressable>
-        );
-      })}
+              <View
+                className={cn("size-3.5 rounded", isWhite ? "bg-white" : "bg-hours-ink")}
+                style={!isActive && { backgroundColor: color }}
+              />
+              <ThemedText
+                type="small"
+                numberOfLines={1}
+                className={cn(
+                  "font-semibold",
+                  isWhite ? "text-white" : isActive ? "text-hours-ink" : "text-hours-text",
+                )}
+              >
+                {label}
+              </ThemedText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <Pressable
+        onPress={() => setBrush(null)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isErasing }}
+        className={cn(BUTTON, isErasing && "bg-hours-text")}
+      >
+        <View className={cn("size-3.5 rounded border-2", isErasing ? "border-hours-ink" : "border-hours-muted")} />
+        <ThemedText type="small" className={cn("font-semibold", isErasing ? "text-hours-ink" : "text-hours-text")}>
+          Erase
+        </ThemedText>
+      </Pressable>
     </View>
   );
 };

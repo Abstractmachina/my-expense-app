@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { ThemedText } from "@/components/styled-components/themed-text";
+import { useHourCategoriesQuery } from "@/lib/queries/hourCategoriesQueries";
 import { useHoursDaysQuery } from "@/lib/queries/hoursQueries";
-import { HOUR_CATEGORIES, HourCategory } from "@/lib/types/hours";
 import { chunkArray } from "@/util/arrays/chunkArray";
+import { needsWhiteText } from "@/util/hours/colors";
 import {
   addMonths,
   formatDayTitle,
@@ -19,12 +20,11 @@ import {
   countByCategory,
   countLogged,
   describeAverage,
-  emptyDay,
   formatSlotDuration,
+  getListedCategories,
   SLOTS_PER_HOUR,
 } from "@/util/hours/slots";
 import { cn } from "@/util/ui";
-import { HOUR_COLORS } from "./HOUR_COLORS";
 import SummaryCard from "./SummaryCard";
 
 // The part of a cell taken by its border and day number.
@@ -44,18 +44,25 @@ const MonthView = ({ now }: Props) => {
   const todayKey = toDateKey(now);
   const [monthKey, setMonthKey] = useState(todayKey);
   const [pickedDay, setPickedDay] = useState<string | null>(null);
-  const [pickedCategory, setPickedCategory] = useState<HourCategory | null>(null);
+  const [pickedCategoryId, setPickedCategoryId] = useState<number | null>(null);
 
   const monthDays = getMonthDays(monthKey);
   const isCurrentMonth = monthDays.includes(todayKey);
-  const queries = useHoursDaysQuery(monthDays);
-  const days = monthDays.map((dateKey, i) => ({ dateKey, slots: queries[i].data ?? emptyDay() }));
+  const { days, isIncomplete } = useHoursDaysQuery(monthDays);
+  const { data: allCategories = [] } = useHourCategoriesQuery();
+  const listedCategories = getListedCategories(allCategories, days.map((day) => day.slots));
+  // Looked up in all of them, so that an archived one stays picked in a month without its hours.
+  const pickedCategory = allCategories.find(({ id }) => id === pickedCategoryId);
+  const categories =
+    pickedCategory && !listedCategories.includes(pickedCategory)
+      ? [...listedCategories, pickedCategory]
+      : listedCategories;
 
   // Today is unfinished, so it stays out of the average.
   const fullDays = days.filter((day) => day.dateKey < todayKey).map((day) => day.slots);
   const total = days.reduce((sum, day) => sum + countLogged(day.slots), 0);
-  const note = queries.some((query) => query.isError)
-    ? "Some days could not be read"
+  const note = isIncomplete
+    ? "Some days could not be loaded"
     : describeAverage(fullDays, isCurrentMonth);
 
   // Whole weeks from Monday on; null is a day of another month.
@@ -73,7 +80,7 @@ const MonthView = ({ now }: Props) => {
     const logged = countLogged(listed[0]);
     listTitle = `${formatDayTitle(pickedDay, todayKey)}, ${logged ? formatSlotDuration(logged) : "nothing logged"}`;
   } else if (pickedCategory) {
-    listTitle = `Only ${pickedCategory}`;
+    listTitle = `Only ${pickedCategory.label}`;
   }
 
   function openMonth(offset: number) {
@@ -83,7 +90,7 @@ const MonthView = ({ now }: Props) => {
 
   function clearFilters() {
     setPickedDay(null);
-    setPickedCategory(null);
+    setPickedCategoryId(null);
   }
 
   return (
@@ -115,15 +122,15 @@ const MonthView = ({ now }: Props) => {
               const isFuture = day.dateKey > todayKey;
               const isPicked = day.dateKey === pickedDay;
               const dayCounts = countByCategory([day.slots]);
-              const shown = pickedCategory ? dayCounts[pickedCategory] : countLogged(day.slots);
+              const shown = pickedCategory ? (dayCounts[pickedCategory.id] ?? 0) : countLogged(day.slots);
               // The first category sits at the bottom of the cell.
-              const segments = HOUR_CATEGORIES.filter(
-                (category) => dayCounts[category] > 0 && (!pickedCategory || category === pickedCategory),
-              ).reverse();
+              const segments = categories
+                .filter((category) => dayCounts[category.id] && (!pickedCategory || category === pickedCategory))
+                .reverse();
 
               let summary = "nothing logged";
               if (isFuture) summary = "still to come";
-              else if (shown) summary = `${formatSlotDuration(shown)}${pickedCategory ? ` of ${pickedCategory}` : ""}`;
+              else if (shown) summary = `${formatSlotDuration(shown)}${pickedCategory ? ` of ${pickedCategory.label}` : ""}`;
 
               return (
                 <Pressable
@@ -152,12 +159,11 @@ const MonthView = ({ now }: Props) => {
                     </ThemedText>
                   </View>
                   <View className="gap-px">
-                    {segments.map((category) => (
+                    {segments.map(({ id, label, color }) => (
                       <View
-                        key={category}
-                        testID={`segment-${day.dateKey}-${category}`}
-                        className={HOUR_COLORS[category]}
-                        style={{ height: Math.max(2, dayCounts[category] * slotHeight - 1) }}
+                        key={id}
+                        testID={`segment-${day.dateKey}-${label}`}
+                        style={{ backgroundColor: color, height: Math.max(2, (dayCounts[id] ?? 0) * slotHeight - 1) }}
                       />
                     ))}
                   </View>
@@ -184,26 +190,32 @@ const MonthView = ({ now }: Props) => {
           )}
         </View>
         <View className="flex-row flex-wrap gap-2">
-          {HOUR_CATEGORIES.map((category) => {
-            const isActive = category === pickedCategory;
-            const textClass = cn("text-[15px] font-semibold", isActive ? "text-hours-ink" : "text-hours-text");
+          {categories.map(({ id, label, color }) => {
+            const isActive = id === pickedCategoryId;
+            const isWhite = isActive && needsWhiteText(color);
+            const textClass = cn(
+              "text-[15px] font-semibold",
+              isWhite ? "text-white" : isActive ? "text-hours-ink" : "text-hours-text",
+            );
+            const duration = formatSlotDuration(counts[id] ?? 0);
             return (
               <Pressable
-                key={category}
-                onPress={() => setPickedCategory(isActive ? null : category)}
+                key={id}
+                onPress={() => setPickedCategoryId(isActive ? null : id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isActive }}
-                accessibilityLabel={`${category}, ${formatSlotDuration(counts[category])}. Show only ${category}`}
-                className={cn(
-                  "h-12 grow basis-[45%] flex-row items-center gap-2 rounded-2xl px-3",
-                  isActive ? HOUR_COLORS[category] : "bg-hours-surface",
-                )}
+                accessibilityLabel={`${label}, ${duration}. Show only ${label}`}
+                className="h-12 grow basis-[45%] flex-row items-center gap-2 rounded-2xl bg-hours-surface px-3"
+                style={isActive && { backgroundColor: color }}
               >
-                <View className={cn("size-3 rounded", isActive ? "bg-hours-ink" : HOUR_COLORS[category])} />
+                <View
+                  className={cn("size-3 rounded", isWhite ? "bg-white" : "bg-hours-ink")}
+                  style={!isActive && { backgroundColor: color }}
+                />
                 <ThemedText numberOfLines={1} className={cn(textClass, "flex-1")}>
-                  {category}
+                  {label}
                 </ThemedText>
-                <ThemedText className={textClass}>{formatSlotDuration(counts[category])}</ThemedText>
+                <ThemedText className={textClass}>{duration}</ThemedText>
               </Pressable>
             );
           })}

@@ -1,4 +1,5 @@
-import { DaySlots, HOUR_CATEGORIES, HourCategory } from "@/lib/types/hours";
+import { DaySlots } from "@/lib/types/hours";
+import { Hour, HourCategory } from "@/payload-types";
 
 export const SLOT_MINUTES = 15;
 export const SLOTS_PER_HOUR = 4;
@@ -14,17 +15,36 @@ export function emptyDay(): DaySlots {
 }
 
 /**
- * Checks that a stored value is a complete, valid day.
+ * Turns the blocks Payload stores into slots.
  *
- * @param value - The parsed value to check.
- * @returns `true` if it holds 96 slots, each null or a known category.
+ * @param blocks - The blocks of one day, in minutes since midnight.
+ * @returns The day, or null if a block does not start and end on a quarter hour.
  */
-export function isDaySlots(value: unknown): value is DaySlots {
-  return (
-    Array.isArray(value) &&
-    value.length === SLOTS_PER_DAY &&
-    value.every((slot) => slot === null || HOUR_CATEGORIES.includes(slot))
-  );
+export function blocksToSlots(blocks: NonNullable<Hour["blocks"]>): DaySlots | null {
+  const slots = emptyDay();
+  for (const { start, end, category } of blocks) {
+    if (start % SLOT_MINUTES !== 0 || end % SLOT_MINUTES !== 0) return null;
+    slots.fill(typeof category === "object" ? category.id : category, start / SLOT_MINUTES, end / SLOT_MINUTES);
+  }
+  return slots;
+}
+
+/**
+ * Turns slots into the blocks Payload stores, one per run of the same category.
+ *
+ * @param slots - The full day.
+ * @returns The blocks in order, in minutes since midnight.
+ */
+export function slotsToBlocks(slots: DaySlots): { start: number; end: number; category: number }[] {
+  const blocks: { start: number; end: number; category: number }[] = [];
+  slots.forEach((category, slot) => {
+    if (category === null) return;
+    const start = slot * SLOT_MINUTES;
+    const last = blocks[blocks.length - 1];
+    if (last?.end === start && last.category === category) last.end += SLOT_MINUTES;
+    else blocks.push({ start, end: start + SLOT_MINUTES, category });
+  });
+  return blocks;
 }
 
 /**
@@ -33,10 +53,10 @@ export function isDaySlots(value: unknown): value is DaySlots {
  * @param slots - The day to start from. It is not changed.
  * @param from - The slot where the drag started.
  * @param to - The slot where the drag is now.
- * @param category - The category to paint, or null to erase.
+ * @param category - The id of the category to paint, or null to erase.
  * @returns The painted copy.
  */
-export function fillSlots(slots: DaySlots, from: number, to: number, category: HourCategory | null): DaySlots {
+export function fillSlots(slots: DaySlots, from: number, to: number, category: number | null): DaySlots {
   return slots.slice().fill(category, Math.min(from, to), Math.max(from, to) + 1);
 }
 
@@ -67,12 +87,24 @@ export function formatSlotDuration(count: number): string {
  * Counts the slots logged for each category.
  *
  * @param days - The days to add up.
- * @returns The slot count per category, 0 included.
+ * @returns The slot count by category id. Categories without hours are left out.
  */
-export function countByCategory(days: DaySlots[]): Record<HourCategory, number> {
-  const counts: Record<HourCategory, number> = { PhD: 0, Coding: 0, Reading: 0, Admin: 0 };
-  for (const slot of days.flat()) if (slot) counts[slot]++;
+export function countByCategory(days: DaySlots[]): Partial<Record<number, number>> {
+  const counts: Partial<Record<number, number>> = {};
+  for (const slot of days.flat()) if (slot !== null) counts[slot] = (counts[slot] ?? 0) + 1;
   return counts;
+}
+
+/**
+ * Picks the categories to list for a period: those in use, and archived ones only if they have hours in it.
+ *
+ * @param categories - All categories.
+ * @param days - The days of the period.
+ * @returns The categories to list, in the same order.
+ */
+export function getListedCategories(categories: HourCategory[], days: DaySlots[]): HourCategory[] {
+  const counts = countByCategory(days);
+  return categories.filter(({ id, archived }) => !archived || counts[id]);
 }
 
 /**
@@ -82,7 +114,7 @@ export function countByCategory(days: DaySlots[]): Record<HourCategory, number> 
  * @returns The number of slots that have a category.
  */
 export function countLogged(slots: DaySlots): number {
-  return slots.filter(Boolean).length;
+  return slots.filter((slot) => slot !== null).length;
 }
 
 /**
@@ -104,28 +136,32 @@ export function describeAverage(fullDays: DaySlots[], isCurrent: boolean): strin
  * @param base - The day as it was before the drag.
  * @param from - The slot where the drag started.
  * @param to - The slot where the drag is now.
- * @param category - The category being painted, or null when erasing.
+ * @param category - The id of the category being painted, or null when erasing.
+ * @param categories - All categories, for their labels.
  * @returns The time range and a line about the change.
  */
 export function describeDrag(
   base: DaySlots,
   from: number,
   to: number,
-  category: HourCategory | null,
+  category: number | null,
+  categories: HourCategory[],
 ): { range: string; change: string } {
   const start = Math.min(from, to);
   const end = Math.max(from, to) + 1;
   const counts = countByCategory([base.slice(start, end)]);
-  const lost = HOUR_CATEGORIES.filter((name) => name !== category && counts[name] > 0)
-    .map((name) => `${formatSlotDuration(counts[name])} ${name}`)
+  const lost = categories
+    .filter(({ id }) => id !== category && counts[id])
+    .map(({ id, label }) => `${formatSlotDuration(counts[id] ?? 0)} ${label}`)
     .join(", ");
+  const painted = categories.find(({ id }) => id === category)?.label;
 
   const range = `${formatSlotTime(start)} to ${formatSlotTime(end)}`;
-  if (!category) return { range, change: lost ? `Clears ${lost}` : "Nothing to clear" };
-  return { range, change: `${category} ${formatSlotDuration(end - start)}${lost ? `, replaces ${lost}` : ""}` };
+  if (category === null) return { range, change: lost ? `Clears ${lost}` : "Nothing to clear" };
+  return { range, change: `${painted} ${formatSlotDuration(end - start)}${lost ? `, replaces ${lost}` : ""}` };
 }
 
-export type BlockLabel = { slot: number; span: number; text: string };
+export type BlockLabel = { slot: number; span: number; text: string; color: string };
 
 /**
  * Places one label per painted block, on the block's longest visible row.
@@ -133,17 +169,23 @@ export type BlockLabel = { slot: number; span: number; text: string };
  * @param slots - The day to label.
  * @param startHour - The first visible hour.
  * @param hourCount - How many hours are visible.
- * @returns Each label with the slot it starts at and how many slots it can span.
+ * @param categories - All categories, for their labels and colors.
+ * @returns Each label with the slot it starts at, how many slots it can span and the color behind it.
  */
-export function getBlockLabels(slots: DaySlots, startHour: number, hourCount: number): BlockLabel[] {
+export function getBlockLabels(
+  slots: DaySlots,
+  startHour: number,
+  hourCount: number,
+  categories: HourCategory[],
+): BlockLabel[] {
   const labels: BlockLabel[] = [];
   const firstSlot = startHour * SLOTS_PER_HOUR;
   const lastSlot = firstSlot + hourCount * SLOTS_PER_HOUR;
 
   for (let start = 0; start < slots.length; ) {
-    const category = slots[start];
+    const category = categories.find(({ id }) => id === slots[start]);
     let end = start;
-    while (end < slots.length && slots[end] === category) end++;
+    while (end < slots.length && slots[end] === slots[start]) end++;
 
     if (category) {
       let best = { slot: -1, span: 0 };
@@ -153,8 +195,8 @@ export function getBlockLabels(slots: DaySlots, startHour: number, hourCount: nu
         slot = rowEnd;
       }
       // A single slot is too narrow for the duration.
-      const text = best.span > 1 ? `${category} ${formatSlotDuration(end - start)}` : category;
-      if (best.span > 0) labels.push({ ...best, text });
+      const text = best.span > 1 ? `${category.label} ${formatSlotDuration(end - start)}` : category.label;
+      if (best.span > 0) labels.push({ ...best, text, color: category.color });
     }
     start = end;
   }

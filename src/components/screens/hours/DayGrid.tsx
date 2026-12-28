@@ -4,14 +4,17 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 
 import { ThemedText } from "@/components/styled-components/themed-text";
 import { DaySlots } from "@/lib/types/hours";
+import { HourCategory } from "@/payload-types";
+import { needsWhiteText } from "@/util/hours/colors";
 import { formatSlotTime, getBlockLabels, SLOTS_PER_HOUR } from "@/util/hours/slots";
 import { cn } from "@/util/ui";
-import { HOUR_COLORS } from "./HOUR_COLORS";
 
 export const VISIBLE_HOURS = 11;
 
 type Props = {
   slots: DaySlots;
+  /** All categories, archived ones included. */
+  categories: HourCategory[];
   /** First visible hour. */
   startHour: number;
   /** Latest first hour the grid may scroll to. */
@@ -36,6 +39,7 @@ type Props = {
  */
 const DayGrid = ({
   slots,
+  categories,
   startHour,
   maxStartHour,
   onScroll,
@@ -49,7 +53,7 @@ const DayGrid = ({
   const size = useRef({ width: 1, height: 1 });
   const scrollOrigin = useRef(startHour);
   const hours = Array.from({ length: VISIBLE_HOURS }, (_, i) => startHour + i);
-  const labels = getBlockLabels(slots, startHour, VISIBLE_HOURS);
+  const labels = getBlockLabels(slots, startHour, VISIBLE_HOURS, categories);
   const nowHour = nowSlot === undefined ? undefined : Math.floor(nowSlot / SLOTS_PER_HOUR);
 
   /**
@@ -141,16 +145,17 @@ const DayGrid = ({
               <View key={hour} className="flex-1 flex-row">
                 {Array.from({ length: SLOTS_PER_HOUR }, (_, i) => {
                   const slot = rowStart + i;
-                  const category = slots[slot];
-                  const joinsLeft = category !== null && i > 0 && slots[slot - 1] === category;
-                  const joinsRight = category !== null && i < SLOTS_PER_HOUR - 1 && slots[slot + 1] === category;
+                  const id = slots[slot];
+                  const category = categories.find((option) => option.id === id);
+                  const joinsLeft = id !== null && i > 0 && slots[slot - 1] === id;
+                  const joinsRight = id !== null && i < SLOTS_PER_HOUR - 1 && slots[slot + 1] === id;
                   const isLocked = slot >= lockedFrom;
                   return (
                     <View
                       key={slot}
                       accessible
                       accessibilityRole="button"
-                      accessibilityLabel={`${formatSlotTime(slot)}, ${category ?? "empty"}`}
+                      accessibilityLabel={`${formatSlotTime(slot)}, ${id === null ? "empty" : (category?.label ?? "unknown category")}`}
                       accessibilityState={{ disabled: isLocked }}
                       accessibilityActions={isLocked ? [] : [{ name: "activate" }]}
                       onAccessibilityAction={() => onPaintSlot(slot)}
@@ -159,10 +164,11 @@ const DayGrid = ({
                       <View
                         className={cn(
                           "flex-1",
-                          category ? HOUR_COLORS[category] : isLocked ? "bg-hours-locked" : "bg-hours-cell",
+                          id !== null ? "bg-hours-muted" : isLocked ? "bg-hours-locked" : "bg-hours-cell",
                           !joinsLeft && "rounded-l-[8px]",
                           !joinsRight && "rounded-r-[8px]",
                         )}
+                        style={category && { backgroundColor: category.color }}
                       />
                     </View>
                   );
@@ -170,7 +176,7 @@ const DayGrid = ({
 
                 {labels
                   .filter(({ slot }) => Math.floor(slot / SLOTS_PER_HOUR) === hour)
-                  .map(({ slot, span, text }) => (
+                  .map(({ slot, span, text, color }) => (
                     <View
                       key={slot}
                       pointerEvents="none"
@@ -182,7 +188,11 @@ const DayGrid = ({
                         width: `${(span / SLOTS_PER_HOUR) * 100}%`,
                       }}
                     >
-                      <ThemedText type="smallBold" numberOfLines={1} className="text-hours-ink">
+                      <ThemedText
+                        type="smallBold"
+                        numberOfLines={1}
+                        className={needsWhiteText(color) ? "text-white" : "text-hours-ink"}
+                      >
                         {text}
                       </ThemedText>
                     </View>

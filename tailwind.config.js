@@ -67,10 +67,6 @@ module.exports = {
         'hours-locked': 'rgb(var(--hours-locked) / <alpha-value>)',
         'hours-surface': 'rgb(var(--hours-surface) / <alpha-value>)',
         'hours-line': 'rgb(var(--hours-line) / <alpha-value>)',
-        'hours-phd': 'rgb(var(--hours-phd) / <alpha-value>)',
-        'hours-coding': 'rgb(var(--hours-coding) / <alpha-value>)',
-        'hours-reading': 'rgb(var(--hours-reading) / <alpha-value>)',
-        'hours-admin': 'rgb(var(--hours-admin) / <alpha-value>)',
       },
       borderRadius: {
         lg: 'var(--radius)',

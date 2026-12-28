@@ -10,7 +10,7 @@ Current state:
 
 - **Overview** (home tab): summary figures for the current month's expenses.
 - **Expenses**: monthly list by date or category, plus add, edit and delete, all stored in Payload. The batch "Change Category" action is not finished: `updateExpenses()` always throws until its endpoint exists.
-- **Hours**: log productive hours by painting a day grid, with week and month summaries. Stored only on the device until its Payload collection exists.
+- **Hours**: log productive hours by painting a day grid, with week and month summaries. Stored in Payload, and usable offline. Its categories are managed in the Payload admin panel.
 
 ## Behavior Guidelines
 
@@ -54,18 +54,21 @@ Package manager is pnpm (`pnpm-lock.yaml`). Scripts are thin wrappers around `ex
 - Setup verifies the key with `verifyApiKey()` (`src/auth/payload.ts`) before saving it. On success it calls `useApiKeySaved()` (`src/auth/api-key-context.tsx`), which the layout provides to set `hasKey` immediately, so no restart is needed.
 - Setup also stores `user_name` and `user_email` from the verify response (`/api/verify-user`) in SecureStore.
 
-**Data layer.** Server state goes through React Query. The `QueryClient` is in `src/app/_layout.tsx`. `src/lib/` is split by role:
+**Data layer.** Server state goes through React Query. The `QueryClient` is set up in `src/lib/queryClient.ts` and provided in `src/app/_layout.tsx`. `src/lib/` is split by role:
 
 - `fetchers/` reads and `serverActions/` writes. Expense and hours data is only read or written here, never from a screen; auth is separate.
 - `queries/` and `mutations/` wrap them in hooks for the screens.
+- New requests go through `payloadRequest()` (`src/lib/payloadRequest.ts`); expenses still call `fetch` themselves.
 - Payload requests send `Authorization: users API-Key <key>`, with the key read from SecureStore. Document types are in `src/payload-types.ts`.
 
 **Backend URL.** The app reads `EXPO_PUBLIC_BACKEND_URL` from `.env.local` (gitignored). Expo only exposes `EXPO_PUBLIC_*` variables to client code.
 
 **Hours.** The screen is in `src/components/screens/hours/`, its pure logic in `src/util/hours/`.
 
-- A day is 96 quarter-hour slots (`DaySlots` in `src/lib/types/hours.ts`), each a category or null, saved as JSON in SecureStore under `hours_<yyyy-mm-dd>`.
-- To link Payload, replace the storage calls in `src/lib/fetchers/hoursFetchers.ts` and `src/lib/serverActions/hoursActions.ts`. Hours already on the device need a one-time upload. Also review `staleTime: Infinity` in `hoursQueries.ts`, which assumes only this app writes hours.
+- A day is 96 quarter-hour slots (`DaySlots` in `src/lib/types/hours.ts`), each a category id or null. Payload stores a day as blocks of minutes; `blocksToSlots()` and `slotsToBlocks()` convert. A day with a block off the quarter hour is shown as unreadable, so it is never overwritten.
+- Hours are loaded per month (query key `["hours", "yyyy-mm"]`), shared by all three views.
+- Categories come from the `hourCategories` collection, with their own hex colors, so set those with `style`, not a class. Archived ones can't be painted, but still count.
+- **Offline:** saves are queued as React Query mutations and kept in AsyncStorage with the loaded months, so they survive a restart. Only hours and their categories do this; other queries use `networkMode: "always"`. Changing `SaveHoursVariables` or `HoursMonth` breaks what is already stored on the phone, so set a new `buster` in `persistOptions` (this drops unsent hours) or handle the old form.
 - Dragging the cells paints; dragging the hour numbers scrolls. Keep these two gestures separate.
 
 **Theming.**
@@ -73,7 +76,7 @@ Package manager is pnpm (`pnpm-lock.yaml`). Scripts are thin wrappers around `ex
 - Colors are CSS variables in `src/global.css`, exposed as Tailwind classes in `tailwind.config.js` and used through NativeWind. `src/lib/theme.ts` mirrors the main palette, and a test checks that they match. `src/constants/theme.ts` only holds layout constants.
 - Use `ThemedText` / `ThemedView` and the Tailwind classes rather than hardcoded colors. `useTheme()` is deprecated.
 - The light palette (`bg-*`, `fg-*`, `primary-300` and so on) is still placeholder magenta. The `hours-*` colors are the same in both schemes, because that screen is always dark.
-- Write category color classes out in full (`CATEGORY_COLORS`, `HOUR_COLORS`), so Tailwind generates them.
+- Write category color classes out in full (`CATEGORY_COLORS`), so Tailwind generates them.
 - There is no web target. Don't add `.web.ts` / `.web.tsx` siblings.
 
 **Path aliases.** `@/*` maps to `src/*` and `@/assets/*` maps to `assets/*` (see `tsconfig.json`).

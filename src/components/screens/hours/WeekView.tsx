@@ -2,19 +2,18 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { ThemedText } from "@/components/styled-components/themed-text";
+import { useHourCategoriesQuery } from "@/lib/queries/hourCategoriesQueries";
 import { useHoursDaysQuery } from "@/lib/queries/hoursQueries";
-import { HOUR_CATEGORIES } from "@/lib/types/hours";
 import { addDays, formatDayTitle, formatWeekTitle, getWeekDays, toDateKey, WEEKDAYS } from "@/util/hours/dates";
 import {
   countByCategory,
   countLogged,
   describeAverage,
-  emptyDay,
   formatSlotDuration,
+  getListedCategories,
   SLOTS_PER_HOUR,
 } from "@/util/hours/slots";
 import { cn } from "@/util/ui";
-import { HOUR_COLORS } from "./HOUR_COLORS";
 import SummaryCard from "./SummaryCard";
 
 const CHART_HEIGHT = 200;
@@ -36,14 +35,15 @@ const WeekView = ({ now }: Props) => {
 
   const weekDays = getWeekDays(weekKey);
   const isCurrentWeek = weekDays.includes(todayKey);
-  const queries = useHoursDaysQuery(weekDays);
-  const days = weekDays.map((dateKey, i) => ({ dateKey, slots: queries[i].data ?? emptyDay() }));
+  const { days, isIncomplete } = useHoursDaysQuery(weekDays);
+  const { data: allCategories = [] } = useHourCategoriesQuery();
+  const categories = getListedCategories(allCategories, days.map((day) => day.slots));
 
   const total = days.reduce((sum, day) => sum + countLogged(day.slots), 0);
   // Today is unfinished, so it stays out of the average.
   const fullDays = days.filter((day) => day.dateKey < todayKey).map((day) => day.slots);
-  const note = queries.some((query) => query.isError)
-    ? "Some days could not be read"
+  const note = isIncomplete
+    ? "Some days could not be loaded"
     : describeAverage(fullDays, isCurrentWeek);
 
   // The axis ends on an even hour, so that its middle is a whole hour too.
@@ -87,7 +87,7 @@ const WeekView = ({ now }: Props) => {
             const isPicked = dateKey === pickedDay;
             const dayCounts = countByCategory([slots]);
             // The first category sits at the bottom of the bar.
-            const segments = HOUR_CATEGORIES.filter((category) => dayCounts[category] > 0).reverse();
+            const segments = categories.filter(({ id }) => dayCounts[id]).reverse();
             return (
               <Pressable
                 key={dateKey}
@@ -101,11 +101,11 @@ const WeekView = ({ now }: Props) => {
                 className="flex-1 items-center"
               >
                 <View className={cn("h-[200px] w-6 justify-end gap-0.5", pickedDay && !isPicked && "opacity-35")}>
-                  {segments.map((category, position) => (
+                  {segments.map(({ id, color }, position) => (
                     <View
-                      key={category}
-                      className={cn(HOUR_COLORS[category], position === 0 && "rounded-t")}
-                      style={{ height: Math.max(3, dayCounts[category] * slotHeight - 2) }}
+                      key={id}
+                      className={position === 0 ? "rounded-t" : undefined}
+                      style={{ backgroundColor: color, height: Math.max(3, (dayCounts[id] ?? 0) * slotHeight - 2) }}
                     />
                   ))}
                 </View>
@@ -144,15 +144,17 @@ const WeekView = ({ now }: Props) => {
             </Pressable>
           )}
         </View>
-        {HOUR_CATEGORIES.map((category) => (
-          <View key={category} className="h-[46px] flex-row items-center gap-3 border-b border-hours-surface">
-            <View className={cn("size-3 rounded", HOUR_COLORS[category])} />
-            <ThemedText className="flex-1 text-hours-text">{category}</ThemedText>
+        {categories.map(({ id, label, color }) => (
+          <View key={id} className="h-[46px] flex-row items-center gap-3 border-b border-hours-surface">
+            <View className="size-3 rounded" style={{ backgroundColor: color }} />
+            <ThemedText numberOfLines={1} className="flex-1 text-hours-text">
+              {label}
+            </ThemedText>
             <ThemedText type="small" className="w-11 text-right text-hours-muted">
-              {Math.round((counts[category] / (listedTotal || 1)) * 100)}%
+              {Math.round(((counts[id] ?? 0) / (listedTotal || 1)) * 100)}%
             </ThemedText>
             <ThemedText className="w-[76px] text-right font-semibold text-hours-text">
-              {formatSlotDuration(counts[category])}
+              {formatSlotDuration(counts[id] ?? 0)}
             </ThemedText>
           </View>
         ))}

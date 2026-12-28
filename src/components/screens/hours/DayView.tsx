@@ -4,9 +4,10 @@ import { Pressable, View } from "react-native";
 
 import { Icon } from "@/components/rnr/icon";
 import { ThemedText } from "@/components/styled-components/themed-text";
-import { useSaveHoursDayMutation } from "@/lib/mutations/hoursMutations";
+import { useHasUnsentHours, useSaveHoursDayMutation } from "@/lib/mutations/hoursMutations";
+import { useHourCategoriesQuery } from "@/lib/queries/hourCategoriesQueries";
 import { useHoursDayQuery } from "@/lib/queries/hoursQueries";
-import { DaySlots, HourCategory } from "@/lib/types/hours";
+import { DaySlots } from "@/lib/types/hours";
 import { addDays, formatDayTitle, toDateKey } from "@/util/hours/dates";
 import {
   countLogged,
@@ -63,7 +64,8 @@ const DayView = ({ now }: Props) => {
   const todayKey = toDateKey(now);
   const [dateKey, setDateKey] = useState(todayKey);
   const [startHour, setStartHour] = useState(() => getInitialStartHour(true, now.getHours()));
-  const [brush, setBrush] = useState<HourCategory | null>("Coding");
+  // Undefined until something is picked; null is the eraser.
+  const [pickedBrush, setPickedBrush] = useState<number | null>();
   const [undoStack, setUndoStack] = useState<{ dateKey: string; slots: DaySlots }[]>([]);
   const [drag, setDrag] = useState<Drag | null>(null);
   // Touch events can arrive faster than renders, so the callbacks read the drag from here.
@@ -71,6 +73,12 @@ const DayView = ({ now }: Props) => {
 
   const dayQuery = useHoursDayQuery(dateKey);
   const saveMutation = useSaveHoursDayMutation();
+  const hasUnsent = useHasUnsentHours();
+  const categoriesQuery = useHourCategoriesQuery();
+  const categories = categoriesQuery.data ?? [];
+  const brushes = categories.filter((category) => !category.archived);
+  // The picked category may have been archived since. Undefined if there is nothing to paint with.
+  const brush = pickedBrush === null || brushes.some(({ id }) => id === pickedBrush) ? pickedBrush : brushes[0]?.id;
 
   const isToday = dateKey === todayKey;
   const nowSlot = Math.floor((now.getHours() * 60 + now.getMinutes()) / SLOT_MINUTES);
@@ -78,7 +86,7 @@ const DayView = ({ now }: Props) => {
   const maxStartHour = getMaxStartHour(isToday, now.getHours());
 
   const saved = dayQuery.data ?? emptyDay();
-  const slots = drag ? fillSlots(drag.base, drag.from, drag.to, brush) : saved;
+  const slots = drag ? fillSlots(drag.base, drag.from, drag.to, brush ?? null) : saved;
 
   function updateDrag(next: Drag | null) {
     dragRef.current = next;
@@ -91,6 +99,7 @@ const DayView = ({ now }: Props) => {
   }
 
   function paint({ base, from, to }: Drag) {
+    if (brush === undefined) return;
     const next = fillSlots(base, from, to, brush);
     if (next.every((slot, i) => slot === base[i])) return;
     setUndoStack((stack) => [...stack, { dateKey, slots: base }]);
@@ -99,7 +108,7 @@ const DayView = ({ now }: Props) => {
 
   function handleDragStart(slot: number) {
     // Without the saved day, painting would overwrite it.
-    if (!dayQuery.data || slot >= lockedFrom) return;
+    if (!dayQuery.data || brush === undefined || slot >= lockedFrom) return;
     updateDrag({ base: dayQuery.data, from: slot, to: slot });
   }
 
@@ -127,10 +136,14 @@ const DayView = ({ now }: Props) => {
   }
 
   let headline = formatSlotDuration(countLogged(slots));
-  let hint = brush ? "Drag across the hours you worked" : "Drag across hours to clear them";
-  if (dayQuery.isError) hint = "Could not read this day";
+  let hint = brush === null ? "Drag across hours to clear them" : "Drag across the hours you worked";
+  if (dayQuery.isOffline) hint = "Offline, this month is not loaded yet";
+  else if (dayQuery.isError) hint = "Could not read this day";
+  else if (categoriesQuery.isError && !categoriesQuery.data) hint = "Could not load your categories";
+  else if (categoriesQuery.data && brush === undefined) hint = "Add a category in the admin panel first";
+  else if (hasUnsent) hint = "Saved on this phone, not sent yet";
   if (drag) {
-    const { range, change } = describeDrag(drag.base, drag.from, drag.to, brush);
+    const { range, change } = describeDrag(drag.base, drag.from, drag.to, brush ?? null, categories);
     headline = range;
     hint = change;
   }
@@ -188,6 +201,7 @@ const DayView = ({ now }: Props) => {
 
       <DayGrid
         slots={slots}
+        categories={categories}
         startHour={startHour}
         maxStartHour={maxStartHour}
         onScroll={setStartHour}
@@ -199,7 +213,7 @@ const DayView = ({ now }: Props) => {
         onPaintSlot={handlePaintSlot}
       />
 
-      <BrushBar brush={brush} setBrush={setBrush} />
+      <BrushBar categories={brushes} brush={brush} setBrush={setPickedBrush} />
     </View>
   );
 };

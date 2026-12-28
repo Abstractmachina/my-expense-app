@@ -1,11 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import * as SecureStore from 'expo-secure-store';
 import { usePanGesture } from 'react-native-gesture-handler';
 
 import HoursScreen from '@/app/(tabs)/hours';
+import { createQueryClient } from '@/lib/queryClient';
 import { DaySlots } from '@/lib/types/hours';
-import { emptyDay, fillSlots } from '@/util/hours/slots';
+import { Hour, HourCategory } from '@/payload-types';
+import { blocksToSlots, emptyDay, fillSlots, slotsToBlocks } from '@/util/hours/slots';
 
 // lucide-react-native and rn-primitives ship ES modules that Jest cannot load, so they are stubbed.
 jest.mock('lucide-react-native', () => ({}));
@@ -17,12 +18,50 @@ jest.mock('react-native-gesture-handler', () => ({
   usePanGesture: jest.fn(),
   GestureDetector: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn() }));
+jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn(async () => 'secret-key') }));
+jest.mock('expo-network', () => ({}));
+jest.mock('@react-native-async-storage/async-storage', () => ({}));
 
-let store: Record<string, string>;
+const [CODING, PHD, READING, ADMIN] = [2, 1, 3, 4];
+const category = (id: number, label: string, archived = false): HourCategory => ({
+  id,
+  label,
+  color: '#3b82f6',
+  order: 0,
+  archived,
+  updatedAt: '',
+  createdAt: '',
+});
 
-const savedDay = (dateKey: string): DaySlots => JSON.parse(store[`hours_${dateKey}`]);
-const summaryOf = (day: DaySlots) => day.map((slot, i) => (slot ? `${i}:${slot}` : '')).filter(Boolean);
+/** What the fake backend holds. */
+let store: Record<string, Hour['blocks']>;
+let categories: HourCategory[];
+let saves: string[];
+
+const LABELS: Record<number, string> = { [CODING]: 'Coding', [PHD]: 'PhD', [READING]: 'Reading', [ADMIN]: 'Admin' };
+const savedDay = (dateKey: string): DaySlots => blocksToSlots(store[dateKey] ?? []) ?? [];
+const summaryOf = (day: DaySlots) => day.map((slot, i) => (slot ? `${i}:${LABELS[slot]}` : '')).filter(Boolean);
+
+/** Answers like Payload: lists a month or the categories, and updates or creates a day. */
+async function fakeBackend(url: string, { method, body }: { method: string; body?: string }) {
+  const { pathname, searchParams } = new URL(url);
+  const data = body && JSON.parse(body);
+  let json: unknown;
+  if (pathname === '/api/hourCategories') {
+    json = { docs: categories };
+  } else if (method === 'GET') {
+    const from = searchParams.get('where[date][greater_than_equal]') ?? '';
+    const to = searchParams.get('where[date][less_than_equal]') ?? '';
+    json = { docs: Object.entries(store).filter(([date]) => date >= from && date <= to).map(([date, blocks]) => ({ date, blocks })) };
+  } else {
+    const date = data.date ?? searchParams.get('where[date][equals]');
+    const exists = date in store;
+    saves.push(`${method} ${date}`);
+    if (exists || method === 'POST') store[date] = data.blocks;
+    json = { docs: exists ? [{ date }] : [] };
+  }
+  return { ok: true, status: 200, json: async () => json };
+}
 
 /**
  * Finds the callbacks a gesture got on the last render.
@@ -60,8 +99,10 @@ async function drag(points: { x: number; y: number }[], release = true) {
 
 /** Renders the screen and waits until today is loaded. */
 async function renderScreen() {
+  const client = createQueryClient();
+  client.setDefaultOptions({ queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } });
   await render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } })}>
+    <QueryClientProvider client={client}>
       <HoursScreen />
     </QueryClientProvider>,
   );
@@ -73,18 +114,19 @@ describe('HoursScreen', () => {
     jest.clearAllMocks();
     // Tuesday, 15:30. Only the date is faked, so queries still resolve.
     jest.useFakeTimers({ now: new Date(2026, 11, 22, 15, 30), doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate', 'queueMicrotask', 'nextTick'] });
+    process.env.EXPO_PUBLIC_BACKEND_URL = 'https://payload.test';
+    saves = [];
+    categories = [category(CODING, 'Coding'), category(PHD, 'PhD'), category(READING, 'Reading'), category(ADMIN, 'Admin')];
     store = {
-      'hours_2026-12-22': JSON.stringify(fillSlots(emptyDay(), 36, 39, 'PhD')),
-      'hours_2026-12-21': JSON.stringify(fillSlots(emptyDay(), 32, 39, 'Reading')),
+      '2026-12-22': slotsToBlocks(fillSlots(emptyDay(), 36, 39, PHD)),
+      '2026-12-21': slotsToBlocks(fillSlots(emptyDay(), 32, 39, READING)),
     };
-    jest.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => store[key] ?? null);
-    jest.mocked(SecureStore.setItemAsync).mockImplementation(async (key, value) => {
-      store[key] = value;
-    });
+    global.fetch = jest.fn(fakeBackend) as unknown as typeof fetch;
   });
 
   afterEach(() => {
     jest.useRealTimers();
+    onlineManager.setOnline(true);
   });
 
   it('shows today with its total, block labels and the current time', async () => {
@@ -105,7 +147,7 @@ describe('HoursScreen', () => {
     await drag([{ x: 250, y: 90 }, { x: 150, y: 130 }], false);
     expect(screen.getByText('09:30 to 10:30')).toBeTruthy();
     expect(screen.getByText('Coding 1h 00m, replaces 30m PhD')).toBeTruthy();
-    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+    expect(saves).toEqual([]);
 
     await drag([{ x: 250, y: 90 }, { x: 150, y: 130 }]);
     await waitFor(() =>
@@ -123,7 +165,7 @@ describe('HoursScreen', () => {
     await screen.findByText('1h 00m');
 
     await drag([{ x: 350, y: 330 }]);
-    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+    expect(saves).toEqual([]);
 
     // From 15:00 past the end of the grid.
     await drag([{ x: 10, y: 330 }, { x: 900, y: 900 }]);
@@ -135,7 +177,7 @@ describe('HoursScreen', () => {
     await screen.findByText('1h 00m');
 
     await fireEvent(screen.getByLabelText('11:00, empty'), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
-    await waitFor(() => expect(savedDay('2026-12-22')[44]).toBe('Coding'));
+    await waitFor(() => expect(savedDay('2026-12-22')[44]).toBe(CODING));
   });
 
   it('erases', async () => {
@@ -172,7 +214,7 @@ describe('HoursScreen', () => {
     expect(visible()).toBe('00:00 to 11:00');
     await scroll(-2000);
     expect(visible()).toBe('07:00 to 18:00');
-    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+    expect(saves).toEqual([]);
   });
 
   it('paints the hours scrolled into view, up to midnight on past days', async () => {
@@ -182,7 +224,7 @@ describe('HoursScreen', () => {
 
     await scroll(-2000);
     await drag([{ x: 350, y: 430 }]);
-    await waitFor(() => expect(savedDay('2026-12-21')[95]).toBe('Coding'));
+    await waitFor(() => expect(savedDay('2026-12-21')[95]).toBe(CODING));
   });
 
   it('scrolls with screen reader actions', async () => {
@@ -196,12 +238,69 @@ describe('HoursScreen', () => {
   });
 
   it('does not overwrite a day it cannot read', async () => {
-    store['hours_2026-12-22'] = 'damaged';
+    const odd = [{ start: 545, end: 600, category: PHD }];
+    store['2026-12-22'] = odd;
     await renderScreen();
 
     expect(await screen.findByText('Could not read this day')).toBeTruthy();
     await drag([{ x: 10, y: 90 }, { x: 390, y: 90 }]);
-    expect(store['hours_2026-12-22']).toBe('damaged');
+    expect(store['2026-12-22']).toBe(odd);
+    expect(saves).toEqual([]);
+  });
+
+  it('creates a day that has nothing logged yet', async () => {
+    await renderScreen();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Previous day' }));
+    await screen.findByText('2h 00m');
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous day' }));
+    await drag([{ x: 10, y: 90 }]);
+    await waitFor(() => expect(summaryOf(savedDay('2026-12-20'))).toEqual(['36:Coding']));
+    expect(saves).toEqual(['PATCH 2026-12-20', 'POST 2026-12-20']);
+  });
+
+  it('keeps strokes painted offline and sends them once online', async () => {
+    await renderScreen();
+    await screen.findByText('1h 00m');
+
+    await act(async () => onlineManager.setOnline(false));
+    await drag([{ x: 10, y: 170 }]);
+    await drag([{ x: 110, y: 170 }]);
+    expect(await screen.findByText('1h 30m')).toBeTruthy();
+    expect(screen.getByText('Saved on this phone, not sent yet')).toBeTruthy();
+    expect(saves).toEqual([]);
+
+    await act(async () => onlineManager.setOnline(true));
+    await waitFor(() => expect(summaryOf(savedDay('2026-12-22')).slice(4)).toEqual(['44:Coding', '45:Coding']));
+    await waitFor(() => expect(screen.queryByText('Saved on this phone, not sent yet')).toBeNull());
+  });
+
+  it('cannot paint offline in a month that was never loaded', async () => {
+    onlineManager.setOnline(false);
+    await renderScreen();
+    expect(await screen.findByText('Offline, this month is not loaded yet')).toBeTruthy();
+    await drag([{ x: 10, y: 170 }]);
+    await act(async () => onlineManager.setOnline(true));
+    expect(await screen.findByText('1h 00m')).toBeTruthy();
+    expect(saves).toEqual([]);
+  });
+
+  it('does not offer archived categories, but still counts and names their hours', async () => {
+    categories = [category(CODING, 'Coding'), category(PHD, 'PhD', true), category(ADMIN, 'Admin', true)];
+    await renderScreen();
+    expect(await screen.findByText('PhD 1h 00m', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'PhD' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Week' }));
+    expect(await screen.findByText('PhD')).toBeTruthy();
+    expect(screen.queryByText('Admin')).toBeNull();
+  });
+
+  it('asks for a category when there is none', async () => {
+    categories = [];
+    await renderScreen();
+    expect(await screen.findByText('Add a category in the admin panel first')).toBeTruthy();
+    await drag([{ x: 10, y: 170 }]);
+    expect(saves).toEqual([]);
   });
 
   it('sums up the week and filters by day', async () => {
@@ -272,7 +371,7 @@ describe('HoursScreen', () => {
     });
 
     it('opens other months and scales to the longest day', async () => {
-      store['hours_2026-11-30'] = JSON.stringify(fillSlots(emptyDay(), 0, 40, 'Admin'));
+      store['2026-11-30'] = slotsToBlocks(fillSlots(emptyDay(), 0, 40, ADMIN));
       await openMonthView();
 
       // November 2026 starts on a Sunday, so it takes six rows.

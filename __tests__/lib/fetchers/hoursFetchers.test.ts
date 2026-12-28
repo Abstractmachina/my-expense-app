@@ -1,31 +1,31 @@
-import * as SecureStore from 'expo-secure-store';
-
-import { fetchHoursDay, hoursStorageKey } from '@/lib/fetchers/hoursFetchers';
+import { fetchHoursMonth } from '@/lib/fetchers/hoursFetchers';
+import { payloadRequest } from '@/lib/payloadRequest';
 import { emptyDay, fillSlots } from '@/util/hours/slots';
 
-jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn() }));
+jest.mock('@/lib/payloadRequest', () => ({ payloadRequest: jest.fn() }));
 
-const getItem = jest.mocked(SecureStore.getItemAsync);
+describe('fetchHoursMonth', () => {
+  it('asks for the whole month and returns its days, with null for one it cannot show', async () => {
+    jest.mocked(payloadRequest).mockResolvedValue({
+      docs: [
+        { date: '2026-12-22', blocks: [{ start: 540, end: 600, category: 1 }] },
+        { date: '2026-12-21', blocks: null },
+        { date: '2026-12-20', blocks: [{ start: 541, end: 600, category: 1 }] },
+      ],
+    });
 
-describe('fetchHoursDay', () => {
-  it('uses a key SecureStore accepts', () => {
-    expect(hoursStorageKey('2026-12-22')).toMatch(/^[\w.-]+$/);
-  });
+    expect(await fetchHoursMonth('2026-12')).toEqual({
+      '2026-12-22': fillSlots(emptyDay(), 36, 39, 1),
+      '2026-12-21': emptyDay(),
+      '2026-12-20': null,
+    });
 
-  it('returns an empty day when nothing was saved', async () => {
-    getItem.mockResolvedValue(null);
-    expect(await fetchHoursDay('2026-12-22')).toEqual(emptyDay());
-    expect(getItem).toHaveBeenCalledWith('hours_2026-12-22');
-  });
-
-  it('returns the saved day', async () => {
-    const day = fillSlots(emptyDay(), 36, 39, 'PhD');
-    getItem.mockResolvedValue(JSON.stringify(day));
-    expect(await fetchHoursDay('2026-12-22')).toEqual(day);
-  });
-
-  it.each(['not json', '[]'])('throws on damaged data: %s', async (saved) => {
-    getItem.mockResolvedValue(saved);
-    await expect(fetchHoursDay('2026-12-22')).rejects.toThrow();
+    const query = new URLSearchParams(jest.mocked(payloadRequest).mock.calls[0][0].replace('hours?', ''));
+    expect(Object.fromEntries(query)).toEqual({
+      'where[date][greater_than_equal]': '2026-12-01',
+      'where[date][less_than_equal]': '2026-12-31',
+      depth: '0',
+      pagination: 'false',
+    });
   });
 });

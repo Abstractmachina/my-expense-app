@@ -12,11 +12,12 @@ import * as SecureStore from "expo-secure-store";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, useColorScheme, View } from "react-native";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { ApiKeySavedContext } from "@/auth/api-key-context";
 import { AnimatedSplashOverlay } from "@/components/animated/animated-icon";
+import { createQueryClient, persistOptions, resumeSaves, watchConnection } from "@/lib/queryClient";
 import { PortalHost } from "@rn-primitives/portal";
 
 import "@/global.css";
@@ -27,7 +28,8 @@ export const unstable_settings = { anchor: "(tabs)" };
 SplashScreen.preventAutoHideAsync();
 
 // One client for the whole app, so every screen's queries share the same cache.
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
+watchConnection();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -83,7 +85,11 @@ export default function RootLayout() {
   // Gesture-based components (e.g. the Toaster) need this root view to be mounted.
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <QueryClientProvider client={queryClient}>
+      <PersistQueryClientProvider
+        client={queryClient}
+        persistOptions={persistOptions}
+        onSuccess={() => resumeSaves(queryClient)}
+      >
         <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
           <AnimatedSplashOverlay />
           <ApiKeySavedContext.Provider value={() => setHasKey(true)}>
@@ -99,7 +105,7 @@ export default function RootLayout() {
           </ApiKeySavedContext.Provider>
           <PortalHost />
         </ThemeProvider>
-      </QueryClientProvider>
+      </PersistQueryClientProvider>
     </GestureHandlerRootView>
   );
 }

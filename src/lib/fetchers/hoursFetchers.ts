@@ -1,31 +1,27 @@
-import * as SecureStore from "expo-secure-store";
+import qs from "qs";
 
-import { DaySlots } from "@/lib/types/hours";
-import { emptyDay, isDaySlots } from "@/util/hours/slots";
-
-/**
- * Names the SecureStore entry that holds one day of hours.
- *
- * @param dateKey - The day as "yyyy-mm-dd".
- * @returns The storage key.
- */
-export function hoursStorageKey(dateKey: string): string {
-  return `hours_${dateKey}`;
-}
+import { payloadRequest } from "@/lib/payloadRequest";
+import { HoursMonth } from "@/lib/types/hours";
+import { Hour } from "@/payload-types";
+import { blocksToSlots } from "@/util/hours/slots";
 
 /**
- * Loads the hours logged on one day.
+ * Loads the hours logged in one month from Payload.
  *
- * @param dateKey - The day as "yyyy-mm-dd".
- * @returns The day's slots, all empty if nothing was saved.
- * @throws If the saved day cannot be read, so that it is not overwritten as if it were empty.
+ * @param monthKey - The month as "yyyy-mm".
+ * @returns The logged days. A day with times off the quarter hour is null, so that it is not overwritten.
+ * @throws If the request fails.
  */
-export async function fetchHoursDay(dateKey: string): Promise<DaySlots> {
-  // shortcut: hours live on this device only, replace with the Payload request once the collection exists
-  const saved = await SecureStore.getItemAsync(hoursStorageKey(dateKey));
-  if (saved === null) return emptyDay();
-
-  const slots: unknown = JSON.parse(saved);
-  if (!isDaySlots(slots)) throw new Error(`Saved hours for ${dateKey} are not valid`);
-  return slots;
+export async function fetchHoursMonth(monthKey: string): Promise<HoursMonth> {
+  const query = qs.stringify(
+    {
+      // Days are text in Payload, so "-31" is a safe end for every month.
+      where: { date: { greater_than_equal: `${monthKey}-01`, less_than_equal: `${monthKey}-31` } },
+      depth: 0,
+      pagination: false,
+    },
+    { addQueryPrefix: true },
+  );
+  const { docs } = await payloadRequest<{ docs: Hour[] }>(`hours${query}`);
+  return Object.fromEntries(docs.map((day) => [day.date, blocksToSlots(day.blocks ?? [])]));
 }
