@@ -3,7 +3,7 @@ import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import { fetchHoursDay } from "../fetchers/hoursFetchers";
 
 /**
- * Query settings for one day, shared by the day and week views so both read the same cache entry.
+ * Query settings for one day, shared by the day, week and month views so all read the same cache entry.
  *
  * @param dateKey - The day as "yyyy-mm-dd".
  * @returns The react-query options.

@@ -2,6 +2,7 @@ import { DaySlots } from '@/lib/types/hours';
 import {
   countByCategory,
   countLogged,
+  describeAverage,
   describeDrag,
   emptyDay,
   fillSlots,
@@ -54,6 +55,14 @@ describe('countByCategory', () => {
       Reading: 0,
       Admin: 2,
     });
+  });
+});
+
+describe('describeAverage', () => {
+  it('counts empty days, rounds to a quarter hour and handles no days', () => {
+    expect(describeAverage([paint([0, 7, 'PhD']), emptyDay()], false)).toBe('1h 00m a day on average');
+    expect(describeAverage([paint([0, 4, 'PhD']), emptyDay()], true)).toBe('45m a day on average, before today');
+    expect(describeAverage([], true)).toBe('No full day yet');
   });
 });
 

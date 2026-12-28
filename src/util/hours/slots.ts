@@ -86,6 +86,19 @@ export function countLogged(slots: DaySlots): number {
 }
 
 /**
+ * Describes the average day of a week or month.
+ *
+ * @param fullDays - The finished days, those with nothing logged included.
+ * @param isCurrent - Whether the period is still running, so that today is left out.
+ * @returns E.g. "5h 15m a day on average, before today".
+ */
+export function describeAverage(fullDays: DaySlots[], isCurrent: boolean): string {
+  if (fullDays.length === 0) return "No full day yet";
+  const average = Math.round(countLogged(fullDays.flat()) / fullDays.length);
+  return `${formatSlotDuration(average)} a day on average${isCurrent ? ", before today" : ""}`;
+}
+
+/**
  * Describes a drag in progress: what it paints and what it overwrites.
  *
  * @param base - The day as it was before the drag.

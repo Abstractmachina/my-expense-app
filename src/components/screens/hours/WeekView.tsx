@@ -1,17 +1,22 @@
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
-import { Icon } from "@/components/rnr/icon";
 import { ThemedText } from "@/components/styled-components/themed-text";
 import { useHoursDaysQuery } from "@/lib/queries/hoursQueries";
 import { HOUR_CATEGORIES } from "@/lib/types/hours";
-import { addDays, formatDayTitle, formatWeekTitle, getWeekDays, toDateKey } from "@/util/hours/dates";
-import { countByCategory, countLogged, emptyDay, formatSlotDuration, SLOTS_PER_HOUR } from "@/util/hours/slots";
+import { addDays, formatDayTitle, formatWeekTitle, getWeekDays, toDateKey, WEEKDAYS } from "@/util/hours/dates";
+import {
+  countByCategory,
+  countLogged,
+  describeAverage,
+  emptyDay,
+  formatSlotDuration,
+  SLOTS_PER_HOUR,
+} from "@/util/hours/slots";
 import { cn } from "@/util/ui";
 import { HOUR_COLORS } from "./HOUR_COLORS";
+import SummaryCard from "./SummaryCard";
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const CHART_HEIGHT = 200;
 
 type Props = {
@@ -36,8 +41,10 @@ const WeekView = ({ now }: Props) => {
 
   const total = days.reduce((sum, day) => sum + countLogged(day.slots), 0);
   // Today is unfinished, so it stays out of the average.
-  const fullDays = days.filter((day) => day.dateKey < todayKey);
-  const average = fullDays.reduce((sum, day) => sum + countLogged(day.slots), 0) / fullDays.length;
+  const fullDays = days.filter((day) => day.dateKey < todayKey).map((day) => day.slots);
+  const note = queries.some((query) => query.isError)
+    ? "Some days could not be read"
+    : describeAverage(fullDays, isCurrentWeek);
 
   // The axis ends on an even hour, so that its middle is a whole hour too.
   const longestDay = Math.max(...days.map((day) => countLogged(day.slots)));
@@ -48,12 +55,6 @@ const WeekView = ({ now }: Props) => {
   const counts = countByCategory(listed);
   const listedTotal = listed.reduce((sum, slots) => sum + countLogged(slots), 0);
 
-  let averageText = "No full day yet";
-  if (fullDays.length > 0) {
-    averageText = `${formatSlotDuration(Math.round(average))} a day on average${isCurrentWeek ? ", before today" : ""}`;
-  }
-  if (queries.some((query) => query.isError)) averageText = "Some days could not be read";
-
   function openWeek(offset: number) {
     setWeekKey(addDays(weekKey, offset * 7));
     setPickedDay(null);
@@ -61,39 +62,14 @@ const WeekView = ({ now }: Props) => {
 
   return (
     <ScrollView className="flex-1" contentContainerClassName="gap-3.5">
-      <View className="gap-1.5 rounded-[26px] bg-hours-accent pb-5 pl-5 pr-2 pt-2">
-        <View className="flex-row items-center justify-between">
-          <ThemedText className="text-[15px] font-semibold text-hours-ink">
-            {formatWeekTitle(weekDays, todayKey)}
-          </ThemedText>
-          <View className="flex-row gap-1">
-            <Pressable
-              onPress={() => openWeek(-1)}
-              accessibilityRole="button"
-              accessibilityLabel="Previous week"
-              className="size-11 items-center justify-center rounded-full bg-black/10"
-            >
-              <Icon as={ChevronLeft} size={18} strokeWidth={2.4} className="text-hours-ink" />
-            </Pressable>
-            <Pressable
-              onPress={() => openWeek(1)}
-              disabled={isCurrentWeek}
-              accessibilityRole="button"
-              accessibilityLabel="Next week"
-              className={cn(
-                "size-11 items-center justify-center rounded-full bg-black/10",
-                isCurrentWeek && "opacity-45",
-              )}
-            >
-              <Icon as={ChevronRight} size={18} strokeWidth={2.4} className="text-hours-ink" />
-            </Pressable>
-          </View>
-        </View>
-        <ThemedText className="text-[56px] font-bold leading-[60px] tracking-tighter text-hours-ink">
-          {formatSlotDuration(total)}
-        </ThemedText>
-        <ThemedText className="text-[15px] text-hours-ink">{averageText}</ThemedText>
-      </View>
+      <SummaryCard
+        title={formatWeekTitle(weekDays, todayKey)}
+        total={formatSlotDuration(total)}
+        note={note}
+        period="week"
+        isCurrent={isCurrentWeek}
+        onStep={openWeek}
+      />
 
       <View className="h-[236px]">
         {[axisHours, axisHours / 2, 0].map((hour) => (

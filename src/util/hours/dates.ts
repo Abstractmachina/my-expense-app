@@ -1,5 +1,7 @@
 import dateFormat from "dateformat";
 
+export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
 /**
  * Turns a date into the local calendar day used as storage key.
  *
@@ -35,14 +37,58 @@ export function addDays(dateKey: string, days: number): string {
 }
 
 /**
+ * Finds a day's place in a week that starts on Monday.
+ *
+ * @param dateKey - The day as "yyyy-mm-dd".
+ * @returns 0 for Monday up to 6 for Sunday.
+ */
+export function getWeekdayIndex(dateKey: string): number {
+  return (fromDateKey(dateKey).getDay() + 6) % 7;
+}
+
+/**
  * Lists the days of the week, Monday to Sunday, that holds a day.
  *
  * @param dateKey - Any day of the week, as "yyyy-mm-dd".
  * @returns Seven day keys.
  */
 export function getWeekDays(dateKey: string): string[] {
-  const daysSinceMonday = (fromDateKey(dateKey).getDay() + 6) % 7;
+  const daysSinceMonday = getWeekdayIndex(dateKey);
   return Array.from({ length: 7 }, (_, i) => addDays(dateKey, i - daysSinceMonday));
+}
+
+/**
+ * Lists all days of the month that holds a day.
+ *
+ * @param dateKey - Any day of the month, as "yyyy-mm-dd".
+ * @returns The day keys, first to last.
+ */
+export function getMonthDays(dateKey: string): string[] {
+  const date = fromDateKey(dateKey);
+  const length = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  return Array.from({ length }, (_, i) => toDateKey(new Date(date.getFullYear(), date.getMonth(), i + 1)));
+}
+
+/**
+ * Moves to another month.
+ *
+ * @param dateKey - Any day of the month, as "yyyy-mm-dd".
+ * @param months - Months to add; negative goes back.
+ * @returns The first day of the new month, so that a 31st never skips a shorter month.
+ */
+export function addMonths(dateKey: string, months: number): string {
+  const date = fromDateKey(dateKey);
+  return toDateKey(new Date(date.getFullYear(), date.getMonth() + months, 1));
+}
+
+/**
+ * Titles a month for the month picker.
+ *
+ * @param dateKey - Any day of the month, as "yyyy-mm-dd".
+ * @returns E.g. "December 2026".
+ */
+export function formatMonthTitle(dateKey: string): string {
+  return dateFormat(fromDateKey(dateKey), "mmmm yyyy");
 }
 
 /**

@@ -6,17 +6,20 @@ import { Toaster } from "@/components/rnr/sonner";
 import { ThemedText } from "@/components/styled-components/themed-text";
 import { cn } from "@/util/ui";
 import DayView from "./DayView";
+import MonthView from "./MonthView";
 import WeekView from "./WeekView";
 
-const VIEWS = ["Day", "Week"] as const;
+const VIEWS = { Day: DayView, Week: WeekView, Month: MonthView };
+type ViewName = keyof typeof VIEWS;
 
 /**
- * The Hours screen: log productive hours per day, and see them per week.
+ * The Hours screen: log productive hours per day, and see them per week or month.
  *
  * @returns The screen element.
  */
 export default function HoursScreen() {
-  const [view, setView] = useState<(typeof VIEWS)[number]>("Day");
+  const [view, setView] = useState<ViewName>("Day");
+  const ActiveView = VIEWS[view];
   const [now, setNow] = useState(() => new Date());
 
   // Tabs stay mounted, so the clock has to move for new quarter hours to unlock.
@@ -36,13 +39,13 @@ export default function HoursScreen() {
             Hours
           </ThemedText>
           <View className="flex-row rounded-full border border-hours-line p-0.5">
-            {VIEWS.map((name) => (
+            {(Object.keys(VIEWS) as ViewName[]).map((name) => (
               <Pressable
                 key={name}
                 onPress={() => setView(name)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: view === name }}
-                className={cn("h-11 w-[68px] items-center justify-center rounded-full", view === name && "bg-hours-text")}
+                className={cn("h-11 w-[66px] items-center justify-center rounded-full", view === name && "bg-hours-text")}
               >
                 <ThemedText
                   type="small"
@@ -54,7 +57,7 @@ export default function HoursScreen() {
             ))}
           </View>
         </View>
-        {view === "Day" ? <DayView now={now} /> : <WeekView now={now} />}
+        <ActiveView now={now} />
       </View>
       <Toaster />
     </SafeAreaView>

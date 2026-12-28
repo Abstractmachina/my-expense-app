@@ -223,4 +223,66 @@ describe('HoursScreen', () => {
     expect(await screen.findByText('Last week, 14 to 20 Dec')).toBeTruthy();
     expect(screen.getByText('0m a day on average')).toBeTruthy();
   });
+
+  describe('month view', () => {
+    /** Opens the month view and waits for its data: 1h PhD today, 2h Reading yesterday. */
+    async function openMonthView() {
+      await renderScreen();
+      await fireEvent.press(screen.getByRole('tab', { name: 'Month' }));
+      await screen.findByText('3h 00m');
+    }
+
+    it('sums up the month and marks the days still to come', async () => {
+      await openMonthView();
+
+      expect(screen.getByText('December 2026')).toBeTruthy();
+      // 2 hours over 21 days rounds to nothing.
+      expect(screen.getByText('0m a day on average, before today')).toBeTruthy();
+      expect(screen.getByText('Full height is 8 hours')).toBeTruthy();
+      expect(screen.getByLabelText('Today, Tue 22 Dec, 1h 00m')).toBeEnabled();
+      expect(screen.getByLabelText('Sun 20 Dec, nothing logged')).toBeTruthy();
+      expect(screen.getByLabelText('Wed 23 Dec, still to come')).toBeDisabled();
+      expect(screen.getByLabelText('Next month')).toBeDisabled();
+    });
+
+    it('filters by day', async () => {
+      await openMonthView();
+
+      await fireEvent.press(screen.getByLabelText('Today, Tue 22 Dec, 1h 00m'));
+      expect(screen.getByText('Today, Tue 22 Dec, 1h 00m')).toBeTruthy();
+      expect(screen.getByLabelText('Reading, 0m. Show only Reading')).toBeTruthy();
+
+      await fireEvent.press(screen.getByLabelText('Today, Tue 22 Dec, 1h 00m'));
+      expect(screen.getByText('Whole month')).toBeTruthy();
+      expect(screen.getByLabelText('Reading, 2h 00m. Show only Reading')).toBeTruthy();
+    });
+
+    it('filters by category and shows all again', async () => {
+      await openMonthView();
+      expect(screen.getByTestId('segment-2026-12-22-PhD')).toBeTruthy();
+
+      await fireEvent.press(screen.getByLabelText('Reading, 2h 00m. Show only Reading'));
+      expect(screen.getByText('Only Reading')).toBeTruthy();
+      expect(screen.queryByTestId('segment-2026-12-22-PhD')).toBeNull();
+      expect(screen.getByTestId('segment-2026-12-21-Reading')).toBeTruthy();
+      expect(screen.getByLabelText('Yesterday, Mon 21 Dec, 2h 00m of Reading')).toBeTruthy();
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Show all' }));
+      expect(screen.getByTestId('segment-2026-12-22-PhD')).toBeTruthy();
+    });
+
+    it('opens other months and scales to the longest day', async () => {
+      store['hours_2026-11-30'] = JSON.stringify(fillSlots(emptyDay(), 0, 40, 'Admin'));
+      await openMonthView();
+
+      // November 2026 starts on a Sunday, so it takes six rows.
+      await fireEvent.press(screen.getByLabelText('Previous month'));
+      expect(await screen.findByText('Full height is 11 hours')).toBeTruthy();
+      expect(screen.getByText('November 2026')).toBeTruthy();
+      expect(screen.getByLabelText('Mon 30 Nov, 10h 15m')).toHaveStyle({ height: 52 });
+
+      await fireEvent.press(screen.getByLabelText('Next month'));
+      expect(screen.getByText('December 2026')).toBeTruthy();
+    });
+  });
 });

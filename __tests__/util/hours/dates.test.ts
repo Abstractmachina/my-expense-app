@@ -1,4 +1,15 @@
-import { addDays, formatDayTitle, formatWeekTitle, fromDateKey, getWeekDays, toDateKey } from '@/util/hours/dates';
+import {
+  addDays,
+  addMonths,
+  formatDayTitle,
+  formatMonthTitle,
+  formatWeekTitle,
+  fromDateKey,
+  getMonthDays,
+  getWeekDays,
+  getWeekdayIndex,
+  toDateKey,
+} from '@/util/hours/dates';
 
 describe('day keys', () => {
   it('uses the local day, up to the last minute', () => {
@@ -19,6 +30,30 @@ describe('getWeekDays', () => {
     expect(week[0]).toBe('2026-12-21');
     expect(week[6]).toBe('2026-12-27');
     expect(getWeekDays('2026-12-21')).toEqual(week);
+  });
+});
+
+describe('months', () => {
+  it('lists every day, leap years included', () => {
+    expect(getMonthDays('2026-12-22')).toHaveLength(31);
+    expect(getMonthDays('2026-02-10')).toHaveLength(28);
+    const leap = getMonthDays('2028-02-29');
+    expect([leap[0], leap[28], leap.length]).toEqual(['2028-02-01', '2028-02-29', 29]);
+  });
+
+  it('steps across years, and from a 31st into a shorter month', () => {
+    expect(addMonths('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addMonths('2026-01-15', -1)).toBe('2025-12-01');
+    expect(addMonths('2026-03-31', -1)).toBe('2026-02-01');
+  });
+
+  it('starts the week on Monday', () => {
+    expect(getWeekdayIndex('2026-12-21')).toBe(0);
+    expect(getWeekdayIndex('2026-12-27')).toBe(6);
+  });
+
+  it('names the month', () => {
+    expect(formatMonthTitle('2026-12-22')).toBe('December 2026');
   });
 });
 

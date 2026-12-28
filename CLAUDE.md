@@ -10,7 +10,7 @@ Current state:
 
 - **Overview** (home tab): summary figures for the current month's expenses.
 - **Expenses**: monthly list by date or category, plus add, edit and delete, all stored in Payload. The batch "Change Category" action is not finished: `updateExpenses()` always throws until its endpoint exists.
-- **Hours**: log productive hours by painting a day grid, with a week summary. Stored only on the device until its Payload collection exists.
+- **Hours**: log productive hours by painting a day grid, with week and month summaries. Stored only on the device until its Payload collection exists.
 
 ## Behavior Guidelines
 
