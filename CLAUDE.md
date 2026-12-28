@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-`my-expense-app` is a mobile-first Expo (React Native) app for tracking personal expenses and productive hours. It targets iOS and Android from one codebase. The backend is a Payload CMS instance.
+`my-expense-app` (shown on the phone as "Tao's Log") is a mobile-first Expo (React Native) app for tracking personal expenses and productive hours. It targets iOS and Android from one codebase. The backend is a Payload CMS instance.
 
 Current state:
 
@@ -37,7 +37,8 @@ Package manager is pnpm (`pnpm-lock.yaml`). Scripts are thin wrappers around `ex
 
 - `pnpm start` — Expo dev server; press `a`, `i`, or `w` in the terminal to open a target.
 - `pnpm android` / `pnpm ios` — `expo run:*`: builds and installs a **debug** app. It has no JS bundle inside, so without a running Metro server it stays on the splash screen.
-- `pnpm exec expo run:android --variant release` — builds and installs a standalone app that runs without Metro.
+- `pnpm android:release` — builds a standalone app that runs without Metro and installs it on the connected phone. The APK is also in `android/app/build/outputs/apk/release/`. It is signed with the debug key, so not for the Play Store.
+- The `android/` folder is generated from `app.json` and gitignored, but builds don't regenerate it while it exists. Native settings changed in `app.json`, such as the app name, must also be changed there (name: `app_name` in `android/app/src/main/res/values/strings.xml`). Don't change `package`: it would install as a separate app without the stored data.
 - Type check: `pnpm exec tsc --noEmit`. Two known errors: `src/components/animated/Loader.tsx`, and `src/hooks/use-theme.ts` (deprecated). Anything else is new.
 - `pnpm lint` does not work yet: there is no ESLint config and no ESLint dependency, so `expo lint` will prompt for setup.
 - `pnpm test` runs Jest (`jest-expo` preset). Single file: `pnpm test path/to/file.test.ts`. Pattern: `pnpm test -t "name"`. Packages that ship ES modules must be added to `transformIgnorePatterns` in `package.json`, or mocked in the test.
