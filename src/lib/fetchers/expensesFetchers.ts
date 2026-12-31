@@ -53,8 +53,9 @@ export async function fetchExpenses(args: {
   if (Number.isNaN(year) || Number.isNaN(month)) return null;
 
   const startISO = new Date(year, month, 1).toISOString();
-  const endISO = new Date(year, month + 1, 0).toISOString();
-  const range = { greater_than_equal: startISO, less_than_equal: endISO };
+  // Up to the start of the next month, so that the whole last day counts.
+  const endISO = new Date(year, month + 1, 1).toISOString();
+  const range = { greater_than_equal: startISO, less_than: endISO };
 
   const apiKey = await SecureStore.getItemAsync("backend_api_key");
 

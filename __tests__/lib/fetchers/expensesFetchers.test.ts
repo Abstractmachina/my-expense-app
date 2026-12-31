@@ -58,8 +58,11 @@ describe('fetchExpenses', () => {
     expect(result).toEqual(docs);
     const [url, init] = mockFetch.mock.calls[0];
     const query = qs.parse(url.split('?')[1]) as { where: { date: Record<string, string> } };
-    expect(query.where.date.greater_than_equal).toBe(new Date(2026, 9, 1).toISOString());
-    expect(query.where.date.less_than_equal).toBe(new Date(2026, 10, 0).toISOString());
+    // The whole last day is included, but not the next month.
+    expect(query.where.date).toEqual({
+      greater_than_equal: new Date(2026, 9, 1).toISOString(),
+      less_than: new Date(2026, 10, 1).toISOString(),
+    });
     expect(url).toContain('/api/expenses?');
     expect(url).toContain('limit=false');
     expect(url).toContain('pagination=false');
