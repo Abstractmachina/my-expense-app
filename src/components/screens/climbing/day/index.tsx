@@ -71,6 +71,7 @@ type Props = {
 const DayScreen = ({ date, onOpenDay, onBack }: Props) => {
   const { data, today, save } = useClimbing();
   const session = getSession(data, date);
+  // The open exercise is -1 if all are closed.
   const [place, setPlace] = useState(() => findPlace(session));
   const [sheet, setSheet] = useState<"exercise" | "climb" | "move" | null>(null);
   const [project, setProject] = useState<Climb>();
@@ -236,6 +237,7 @@ const DayScreen = ({ date, onOpenDay, onBack }: Props) => {
             selectedSet={place.set}
             onSelectSet={(set) => setPlace({ exercise: i, set })}
             onOpen={() => setPlace({ exercise: i, set: Math.max(0, exercise.sets.filter(({ done }) => done).length - 1) })}
+            onClose={() => setPlace({ exercise: -1, set: 0 })}
             onChange={(change) => editExercise(i, change)}
             onRemove={() => remove(i)}
           />

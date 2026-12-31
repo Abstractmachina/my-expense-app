@@ -23,6 +23,7 @@ type Props = {
   selectedSet: number;
   onSelectSet: (index: number) => void;
   onOpen: () => void;
+  onClose: () => void;
   onChange: (change: (exercise: SessionExercise) => SessionExercise) => void;
   onRemove: () => void;
 };
@@ -42,6 +43,7 @@ const SessionExerciseItem = ({
   selectedSet,
   onSelectSet,
   onOpen,
+  onClose,
   onChange,
   onRemove,
 }: Props) => {
@@ -87,6 +89,7 @@ const SessionExerciseItem = ({
           setCount={sets.length}
           amount={sets[selected].amount}
           kg={sets[selected].kg}
+          onClose={onClose}
           onSets={(by) => {
             if (by > 0) onChange(addSet);
             else if (sets.length > 1) onChange((latest) => ({ ...latest, sets: latest.sets.slice(0, -1) }));

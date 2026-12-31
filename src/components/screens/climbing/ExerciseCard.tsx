@@ -19,6 +19,7 @@ export const ExerciseRow = ({ name, summary, onPress }: RowProps) => (
     disabled={!onPress}
     accessibilityRole="button"
     accessibilityLabel={`${name}, ${summary}`}
+    accessibilityState={onPress && { expanded: false }}
     className="h-11 flex-row items-center gap-2.5 rounded-sharp border border-neon-accent/[0.22] bg-neon-control px-3.5"
   >
     <NeonText numberOfLines={1} className="flex-1 text-[18px]">
@@ -36,6 +37,8 @@ type CardProps = PropsWithChildren<{
   setCount: number;
   amount: number;
   kg: number;
+  /** Closes the card, by a tap on its label. */
+  onClose: () => void;
   /** Adds or takes away one set. Taking away the last one removes the exercise. */
   onSets: (by: 1 | -1) => void;
   onAmount: (by: 1 | -1) => void;
@@ -48,17 +51,23 @@ type CardProps = PropsWithChildren<{
  * @param props - The values and what the steppers do. The children go between them.
  * @returns The card.
  */
-export const ExerciseCard = ({ name, hint, setCount, amount, kg, onSets, onAmount, onWeight, children }: CardProps) => (
+export const ExerciseCard = ({ name, hint, setCount, amount, kg, onClose, onSets, onAmount, onWeight, children }: CardProps) => (
   <View className="gap-2 rounded-sharp border border-neon-accent/[0.65] bg-neon-control pb-2 pl-3.5 pr-1.5 pt-1.5">
     <View className="flex-row items-center">
-      <View className="flex-1">
+      <Pressable
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel={hint ? `${name}, ${hint}` : name}
+        accessibilityState={{ expanded: true }}
+        className="min-h-11 flex-1 justify-center"
+      >
         <NeonText numberOfLines={1} className="text-[19px] leading-[24px]">
           {name}
         </NeonText>
         <NeonText font="medium" numberOfLines={1} className="text-[15px] leading-[19px] text-neon-muted">
           {hint}
         </NeonText>
-      </View>
+      </Pressable>
       <Stepper
         value={`${setCount} ${setCount === 1 ? "set" : "sets"}`}
         lessLabel={setCount > 1 ? "One set fewer" : `Remove ${name}`}

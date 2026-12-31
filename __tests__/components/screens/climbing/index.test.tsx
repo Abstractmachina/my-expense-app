@@ -185,6 +185,21 @@ describe('day', () => {
     expect(session().exercises[0].sets[0].kg).toBe(16);
   });
 
+  it('closes and opens exercises by their label, one at a time', async () => {
+    await showDay();
+    const before = session();
+    const sets = () => screen.queryAllByRole('checkbox', { name: /^Set / }).length;
+    expect(sets()).toBe(5);
+    await press(/^Max hangs, Last time/);
+    expect(sets()).toBe(0);
+    await press(/^Deadlift, 0 of 4/);
+    expect(sets()).toBe(4);
+    await press(/^Max hangs, 3 of 5/);
+    expect(sets()).toBe(5);
+    expect(screen.getByRole('checkbox', { name: /^Set 3,/ })).toBeSelected();
+    expect(session()).toBe(before);
+  });
+
   it('removes and adds exercises', async () => {
     await showDay();
     await press('Delete Deadlift from this session');
@@ -258,6 +273,8 @@ describe('plan', () => {
     await press('Hip movement');
     await press(/^Max hangs/);
     await press('One more set');
+    await press('Max hangs, Starting target');
+    expect(screen.queryByRole('button', { name: 'One more set' })).toBeNull();
     await press('Easy last round, half the sets', 'switch');
     expect(current()).toBe(before);
 

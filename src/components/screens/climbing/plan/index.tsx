@@ -292,6 +292,7 @@ const PlanScreen = ({ cycleNumber, onSaved, onBack }: Props) => {
               setCount={exercise.sets}
               amount={exercise.amount}
               kg={exercise.kg}
+              onClose={() => setOpenExercise(null)}
               onSets={(by) => changeSetCount(i, by)}
               onAmount={(by) => editExercise(i, { amount: clampValue(exercise.name, "amount", exercise.amount + by) })}
               onWeight={(by) => editExercise(i, { kg: clampValue(exercise.name, "kg", exercise.kg + by) })}
