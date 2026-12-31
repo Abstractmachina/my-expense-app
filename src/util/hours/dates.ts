@@ -37,6 +37,18 @@ export function addDays(dateKey: string, days: number): string {
 }
 
 /**
+ * Counts the days between two day keys.
+ *
+ * @param from - The first day as "yyyy-mm-dd".
+ * @param to - The second day as "yyyy-mm-dd".
+ * @returns The number of days, negative if `to` is earlier.
+ */
+export function daysBetween(from: string, to: string): number {
+  // In UTC every day has 24 hours, so the clock change does not matter.
+  return (Date.parse(to) - Date.parse(from)) / 86_400_000;
+}
+
+/**
  * Finds a day's place in a week that starts on Monday.
  *
  * @param dateKey - The day as "yyyy-mm-dd".

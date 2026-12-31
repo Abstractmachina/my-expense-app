@@ -1,6 +1,7 @@
 import {
   addDays,
   addMonths,
+  daysBetween,
   formatDayTitle,
   formatMonthTitle,
   formatWeekTitle,
@@ -15,6 +16,11 @@ describe('day keys', () => {
   it('uses the local day, up to the last minute', () => {
     expect(toDateKey(new Date(2026, 11, 22, 23, 59))).toBe('2026-12-22');
     expect(toDateKey(fromDateKey('2026-01-05'))).toBe('2026-01-05');
+  });
+
+  it('counts days across clock changes', () => {
+    expect(daysBetween('2026-10-24', '2026-10-26')).toBe(2);
+    expect(daysBetween('2027-03-28', '2027-03-27')).toBe(-1);
   });
 
   it('moves across months, years and clock changes', () => {
