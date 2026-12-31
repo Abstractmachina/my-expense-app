@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import { THEME } from '@/lib/theme';
+import { NEON, THEME } from '@/lib/theme';
 
 const tailwindColors = require('../../tailwind.config.js').theme.extend.colors as Record<string, string>;
 
@@ -85,6 +85,13 @@ describe('PALETTE in tailwind.config.js points at its CSS variables', () => {
       Object.fromEntries(Object.keys(palette).map((key) => [key, `rgb(var(--${key}) / <alpha-value>)`])),
     );
     expect(Object.keys(palette)).toHaveLength(16);
+  });
+});
+
+describe('NEON matches the CSS variables and Tailwind classes', () => {
+  it.each(Object.entries(NEON))('%s', (key, hex) => {
+    expect(lightVars.get(`neon-${key}`)).toBe(hexToChannels(hex));
+    expect(tailwindColors[`neon-${key}`]).toBe(`rgb(var(--neon-${key}) / <alpha-value>)`);
   });
 });
 

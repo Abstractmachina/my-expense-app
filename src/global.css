@@ -67,6 +67,23 @@
     --hours-locked: 13 13 13;
     --hours-surface: 22 22 22;
     --hours-line: 42 42 42;
+    /* Climbing. Also dark in both schemes; mirrors NEON in src/lib/theme.ts. */
+    --neon-page: 10 10 15;
+    --neon-panel: 20 20 31;
+    --neon-control: 18 18 26;
+    --neon-option: 34 34 58;
+    --neon-sheet: 26 26 46;
+    --neon-text: 224 224 236;
+    --neon-muted: 163 163 192;
+    --neon-accent: 0 240 255;
+    --neon-line: 28 28 43;
+    --neon-empty: 36 36 58;
+    --neon-track: 42 42 62;
+    --neon-edge: 106 106 140;
+    --neon-disabled: 85 85 110;
+    --neon-danger: 255 59 59;
+    --neon-band: 51 51 79;
+    --neon-picked: 15 70 80;
   }
 
   .dark:root {
