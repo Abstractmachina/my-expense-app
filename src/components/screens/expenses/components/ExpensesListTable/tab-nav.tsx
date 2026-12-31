@@ -1,28 +1,26 @@
-import { TabsList, TabsTrigger } from "@/components/rnr/tabs";
-import { ThemedText } from "@/components/styled-components/themed-text";
-import { cn } from "@/util/ui";
-import { View, Text } from "react-native";
+import Segmented from "@/components/neon/Segmented";
+
+const TABS = [
+  { value: "date", label: "By date" },
+  { value: "category", label: "By category" },
+  { value: "batch", label: "Batch" },
+] as const;
+
+export type ExpensesTab = (typeof TABS)[number]["value"];
 
 type Props = {
-  selectedTab: string;
+  selectedTab: ExpensesTab;
+  onChange: (tab: ExpensesTab) => void;
 };
 
-const TabNav = ({selectedTab}: Props) => {
-  return (
-    <TabsList className="">
-      <TabsTrigger value="date">
-        <ThemedText
-          className={cn(selectedTab === "date" ? "text-primary-400" : "")}
-        >By Date</ThemedText>
-      </TabsTrigger>
-      <TabsTrigger value="category">
-        <ThemedText>By Category</ThemedText>
-      </TabsTrigger>
-      <TabsTrigger value="batch">
-        <ThemedText>Batch Operations</ThemedText>
-      </TabsTrigger>
-    </TabsList>
-  );
-};
+/**
+ * Switches between the lists and the batch operations.
+ *
+ * @param props - The selected tab and the setter.
+ * @returns The switch.
+ */
+const TabNav = ({ selectedTab, onChange }: Props) => (
+  <Segmented<ExpensesTab> options={[...TABS]} value={selectedTab} onChange={onChange} />
+);
 
 export default TabNav;

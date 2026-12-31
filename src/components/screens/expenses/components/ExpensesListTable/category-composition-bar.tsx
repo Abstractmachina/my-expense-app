@@ -1,8 +1,7 @@
 import { Expense } from "@/payload-types";
-import { cn } from "@/util/ui";
 import { useMemo } from "react";
 import { View } from "react-native";
-import { CATEGORY_COLORS, CategoryType } from "./CATEGORY_COLORS";
+import { CategoryType, getCategoryColor } from "./CATEGORY_COLORS";
 
 type Props = {
   expenses?: Expense[] | null;
@@ -37,12 +36,12 @@ const CategoryCompositionBar = ({ expenses }: Props) => {
   }, [expenses]);
 
   return (
-    <View className="w-full h-3 rounded-full flex flex-row items-center justify-between bg-primary-400/10 border border-primary-400/25 overflow-hidden">
+    <View className="h-3 w-full flex-row gap-0.5 overflow-hidden rounded-sharp bg-neon-track">
       {Array.from(ratios.entries()).map(([category, ratio]) => (
         <View
           key={category}
-          className={cn(CATEGORY_COLORS[category].bg, "h-full")}
-          style={{ flex: ratio }}
+          className="h-full"
+          style={{ flex: ratio, backgroundColor: getCategoryColor(category) }}
         />
       ))}
     </View>

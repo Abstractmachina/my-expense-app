@@ -77,13 +77,13 @@ describe("CommentPanel", () => {
   it("shows the has-content indicator only when there is a comment", async () => {
     await renderPanel(makeContext("Lunch with team"));
 
-    expect(screen.getByTestId("comment-has-content")).toBeTruthy();
+    expect(screen.getByTestId("field-icon")).toBeTruthy();
   });
 
   it("hides the has-content indicator when the comment is empty", async () => {
     await renderPanel(makeContext("   "));
 
-    expect(screen.queryByTestId("comment-has-content")).toBeNull();
+    expect(screen.queryByTestId("field-icon")).toBeNull();
   });
 
   it("does not show the input until the row is pressed", async () => {

@@ -1,11 +1,9 @@
-import { Alert } from "react-native";
+import { Alert, Pressable } from "react-native";
 import { Trash2 } from "lucide-react-native";
 import { useContext } from "react";
 import { EditViewContext } from "./EditViewContext";
-import Loader from "@/components/animated/Loader";
+import { Icon } from "@/components/rnr/icon";
 import { cn } from "@/util/ui";
-import { Button } from "@/components/rnr/button";
-import { THEME } from "@/lib/theme";
 
 type Props = {
   className?: string;
@@ -21,6 +19,7 @@ const DeleteButton = ({ className }: Props) => {
   const ctx = useContext(EditViewContext);
 
   if (!ctx || ctx.isNew) return null;
+  const isBusy = ctx.isDeleting || ctx.isSaving;
 
   function handleDelete() {
     Alert.alert("Delete expense?", "This cannot be undone.", [
@@ -30,16 +29,19 @@ const DeleteButton = ({ className }: Props) => {
   }
 
   return (
-    <Button
+    <Pressable
+      onPress={handleDelete}
+      disabled={isBusy}
+      accessibilityRole="button"
+      accessibilityLabel="Delete expense"
       className={cn(
-        "flex justify-center p-8 hover:cursor-pointer rounded-none border-none bg-bg-500",
+        "size-[52px] items-center justify-center rounded-sharp border border-neon-danger/50 active:bg-neon-option",
+        isBusy && "opacity-35",
         className,
       )}
-      onPress={handleDelete}
-      disabled={ctx.isDeleting || ctx.isSaving}
     >
-      {ctx.isDeleting ? <Loader size={12} /> : <Trash2 color={THEME.dark["fg-400"]} />}
-    </Button>
+      <Icon as={Trash2} size={22} className="text-neon-danger" />
+    </Pressable>
   );
 };
 

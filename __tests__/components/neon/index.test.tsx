@@ -8,16 +8,19 @@ import IconButton from '@/components/neon/IconButton';
 import NeonButton from '@/components/neon/NeonButton';
 import NeonScreen from '@/components/neon/NeonScreen';
 import NeonText from '@/components/neon/NeonText';
+import NeonToaster from '@/components/neon/NeonToaster';
 import Pager from '@/components/neon/Pager';
 import Panel from '@/components/neon/Panel';
 import Segmented from '@/components/neon/Segmented';
 import Sheet from '@/components/neon/Sheet';
 import Stepper from '@/components/neon/Stepper';
+import { Toaster } from '@/components/rnr/sonner';
 
 // lucide-react-native ships ES modules that Jest cannot load, so it is stubbed.
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('lucide-react-native', () => ({}));
 jest.mock('@/components/rnr/icon', () => ({ Icon: () => null }));
+jest.mock('@/components/rnr/sonner', () => ({ Toaster: jest.fn(() => null) }));
 
 const press = (label: string) => fireEvent.press(screen.getByRole('button', { name: label }));
 
@@ -38,6 +41,7 @@ describe('neon components', () => {
       <>
         <NeonButton label="Plain" onPress={onPress} />
         <NeonButton label="Primary" isPrimary onPress={onPress} />
+        <NeonButton label="Plain off" disabled onPress={onPress} />
         <CutButton label="Cut" onPress={onPress} />
         <IconButton icon={(() => null) as never} label="Icon" onPress={onPress} />
         <CutButton label="Cut off" disabled onPress={onPress} />
@@ -46,8 +50,13 @@ describe('neon components', () => {
     );
     for (const label of ['Plain', 'Primary', 'Cut', 'Icon']) await press(label);
     expect(onPress).toHaveBeenCalledTimes(4);
-    for (const label of ['Cut off', 'Icon off']) await press(label);
+    for (const label of ['Cut off', 'Icon off', 'Plain off']) await press(label);
     expect(onPress).toHaveBeenCalledTimes(4);
+  });
+
+  it('NeonToaster passes its id and position on', async () => {
+    await render(<NeonToaster id="some" position="bottom-center" />);
+    expect(jest.mocked(Toaster).mock.calls[0][0]).toMatchObject({ id: 'some', position: 'bottom-center', theme: 'dark' });
   });
 
   it('Pager only goes where there is something', async () => {

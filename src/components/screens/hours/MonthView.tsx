@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
-import { ThemedText } from "@/components/styled-components/themed-text";
+import NeonText from "@/components/neon/NeonText";
 import { useHourCategoriesQuery } from "@/lib/queries/hourCategoriesQueries";
 import { useHoursDaysQuery } from "@/lib/queries/hoursQueries";
 import { chunkArray } from "@/util/arrays/chunkArray";
@@ -28,7 +28,7 @@ import { cn } from "@/util/ui";
 import SummaryCard from "./SummaryCard";
 
 // The part of a cell taken by its border and day number.
-const CELL_HEADER_HEIGHT = 25;
+const CELL_HEADER_HEIGHT = 24;
 
 type Props = {
   now: Date;
@@ -68,7 +68,7 @@ const MonthView = ({ now }: Props) => {
   // Whole weeks from Monday on; null is a day of another month.
   const blanks: null[] = Array(getWeekdayIndex(monthDays[0])).fill(null);
   const weeks = chunkArray([...blanks, ...days], 7);
-  const cellHeight = weeks.length > 5 ? 52 : 62;
+  const cellHeight = weeks.length > 5 ? 50 : 58;
   const fullHours = Math.max(8, Math.ceil(Math.max(...days.map((day) => countLogged(day.slots))) / SLOTS_PER_HOUR));
   const slotHeight = (cellHeight - CELL_HEADER_HEIGHT) / (fullHours * SLOTS_PER_HOUR);
 
@@ -94,7 +94,11 @@ const MonthView = ({ now }: Props) => {
   }
 
   return (
-    <ScrollView className="flex-1" contentContainerClassName="gap-3">
+    <ScrollView
+      className="flex-1"
+      showsVerticalScrollIndicator={false}
+      contentContainerClassName="gap-2.5 px-5 pb-5"
+    >
       <SummaryCard
         title={formatMonthTitle(monthKey)}
         total={formatSlotDuration(total)}
@@ -107,9 +111,9 @@ const MonthView = ({ now }: Props) => {
       <View className="gap-1">
         <View className="flex-row gap-1" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           {WEEKDAYS.map((weekday) => (
-            <ThemedText key={weekday} className="flex-1 text-center text-[13px] leading-[18px] text-hours-muted">
+            <NeonText key={weekday} font="medium" className="flex-1 text-center text-[15px] leading-[18px] text-neon-muted">
               {weekday}
-            </ThemedText>
+            </NeonText>
           ))}
         </View>
         {weeks.map((week, weekIndex) => (
@@ -141,22 +145,23 @@ const MonthView = ({ now }: Props) => {
                   accessibilityState={{ selected: isPicked, disabled: isFuture }}
                   accessibilityLabel={`${formatDayTitle(day.dateKey, todayKey)}, ${summary}`}
                   className={cn(
-                    "flex-1 justify-between overflow-hidden rounded-[10px] border-2",
-                    isFuture ? "border-hours-ink bg-hours-ink" : "border-hours-cell bg-hours-cell",
-                    isPicked && "border-white",
+                    "flex-1 justify-between overflow-hidden rounded-sharp border border-neon-empty",
+                    !isFuture && "bg-neon-panel",
+                    isPicked && "border-neon-accent",
                   )}
                   style={{ height: cellHeight }}
                 >
-                  <View className={cn("mt-px self-center rounded-full px-[5px]", isToday && "bg-hours-text")}>
-                    <ThemedText
+                  <View className={cn("mt-0.5 self-center rounded-[1px] px-1", isToday && "bg-neon-accent")}>
+                    <NeonText
+                      font="mono"
                       className={cn(
-                        "text-[13px] font-semibold leading-[18px] text-hours-text",
-                        isToday && "text-black",
-                        isFuture && "text-hours-muted opacity-75",
+                        "text-[14px] leading-[18px]",
+                        isToday && "text-neon-page",
+                        isFuture && "text-neon-faint",
                       )}
                     >
                       {fromDateKey(day.dateKey).getDate()}
-                    </ThemedText>
+                    </NeonText>
                   </View>
                   <View className="gap-px">
                     {segments.map(({ id, label, color }) => (
@@ -174,29 +179,24 @@ const MonthView = ({ now }: Props) => {
         ))}
       </View>
 
-      <View>
+      <View className="gap-1">
         <View className="h-11 flex-row items-center justify-between">
-          <ThemedText accessibilityLiveRegion="polite" className="text-[15px] font-semibold text-hours-text">
+          <NeonText accessibilityLiveRegion="polite" className="text-[18px]">
             {listTitle}
-          </ThemedText>
+          </NeonText>
           {pickedDay || pickedCategory ? (
             <Pressable onPress={clearFilters} accessibilityRole="button" className="h-11 justify-center pl-4">
-              <ThemedText type="small" className="font-semibold text-hours-accent">
-                Show all
-              </ThemedText>
+              <NeonText className="text-[16px] underline">Show all</NeonText>
             </Pressable>
           ) : (
-            <ThemedText className="text-[13px] text-hours-muted">Full height is {fullHours} hours</ThemedText>
+            <NeonText font="medium" className="text-[15px] text-neon-muted">Full height is {fullHours} hours</NeonText>
           )}
         </View>
-        <View className="flex-row flex-wrap gap-2">
+        <View className="flex-row flex-wrap gap-1.5">
           {categories.map(({ id, label, color }) => {
             const isActive = id === pickedCategoryId;
             const isWhite = isActive && needsWhiteText(color);
-            const textClass = cn(
-              "text-[15px] font-semibold",
-              isWhite ? "text-white" : isActive ? "text-hours-ink" : "text-hours-text",
-            );
+            const textClass = isWhite ? "text-white" : isActive && "text-neon-page";
             const duration = formatSlotDuration(counts[id] ?? 0);
             return (
               <Pressable
@@ -205,17 +205,19 @@ const MonthView = ({ now }: Props) => {
                 accessibilityRole="button"
                 accessibilityState={{ selected: isActive }}
                 accessibilityLabel={`${label}, ${duration}. Show only ${label}`}
-                className="h-12 grow basis-[45%] flex-row items-center gap-2 rounded-2xl bg-hours-surface px-3"
+                className="h-[46px] grow basis-[45%] flex-row items-center gap-2 rounded-sharp border border-neon-accent/[0.22] bg-neon-control px-2.5"
                 style={isActive && { backgroundColor: color }}
               >
                 <View
-                  className={cn("size-3 rounded", isWhite ? "bg-white" : "bg-hours-ink")}
+                  className={cn("size-3 rounded-[1px]", isWhite ? "bg-white" : "bg-neon-page")}
                   style={!isActive && { backgroundColor: color }}
                 />
-                <ThemedText numberOfLines={1} className={cn(textClass, "flex-1")}>
+                <NeonText numberOfLines={1} adjustsFontSizeToFit className={cn("flex-1 text-[17px]", textClass)}>
                   {label}
-                </ThemedText>
-                <ThemedText className={textClass}>{duration}</ThemedText>
+                </NeonText>
+                <NeonText font="mono" className={cn("text-[16px]", textClass)}>
+                  {duration}
+                </NeonText>
               </Pressable>
             );
           })}

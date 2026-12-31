@@ -58,16 +58,7 @@ module.exports = {
         'tertiary-300': 'rgb(var(--tertiary-300) / <alpha-value>)',
         'tertiary-400': 'rgb(var(--tertiary-400) / <alpha-value>)',
         'tertiary-500': 'rgb(var(--tertiary-500) / <alpha-value>)',
-        // Hours screen.
-        'hours-accent': 'rgb(var(--hours-accent) / <alpha-value>)',
-        'hours-ink': 'rgb(var(--hours-ink) / <alpha-value>)',
-        'hours-text': 'rgb(var(--hours-text) / <alpha-value>)',
-        'hours-muted': 'rgb(var(--hours-muted) / <alpha-value>)',
-        'hours-cell': 'rgb(var(--hours-cell) / <alpha-value>)',
-        'hours-locked': 'rgb(var(--hours-locked) / <alpha-value>)',
-        'hours-surface': 'rgb(var(--hours-surface) / <alpha-value>)',
-        'hours-line': 'rgb(var(--hours-line) / <alpha-value>)',
-        // Climbing screens.
+        // Neon look: Climbing, Hours and Expenses.
         'neon-page': 'rgb(var(--neon-page) / <alpha-value>)',
         'neon-panel': 'rgb(var(--neon-panel) / <alpha-value>)',
         'neon-control': 'rgb(var(--neon-control) / <alpha-value>)',
@@ -84,6 +75,9 @@ module.exports = {
         'neon-danger': 'rgb(var(--neon-danger) / <alpha-value>)',
         'neon-band': 'rgb(var(--neon-band) / <alpha-value>)',
         'neon-picked': 'rgb(var(--neon-picked) / <alpha-value>)',
+        'neon-cell': 'rgb(var(--neon-cell) / <alpha-value>)',
+        'neon-locked': 'rgb(var(--neon-locked) / <alpha-value>)',
+        'neon-faint': 'rgb(var(--neon-faint) / <alpha-value>)',
       },
       // One family per weight, because Android does not pick the weight of a custom font itself.
       fontFamily: {

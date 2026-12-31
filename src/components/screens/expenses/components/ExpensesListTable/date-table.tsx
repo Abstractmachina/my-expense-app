@@ -1,71 +1,66 @@
-import Card from "@/components/layout/card";
-import { Link } from "expo-router";
-import { ThemedText } from "@/components/styled-components/themed-text";
-import { Expense, ExpenseTag } from "@/payload-types";
+import { useRouter } from "expo-router";
+import { Pressable, View } from "react-native";
+
+import NeonText from "@/components/neon/NeonText";
+import { Expense } from "@/payload-types";
 import { formatCurrency } from "@/util/currency/format-currency";
 import { isEqualToformattedDates } from "@/util/formatDateTime";
 import { getTotal } from "@/util/math/getTotal";
-import { cn } from "@/util/ui";
-import { View } from "react-native";
-import { CATEGORY_COLORS } from "./CATEGORY_COLORS";
-import { Separator } from "@/components/rnr/separator";
+import { getCategoryColor, getCategoryLabel } from "./CATEGORY_COLORS";
 
 type Props = {
   expensesByDate?: Map<string, Expense[]>;
 };
 
+/**
+ * The expenses of a month, day by day. Tapping one opens it.
+ *
+ * @param props - The expenses by day, as "dd/mm/yy".
+ * @returns The list.
+ */
 const DateTable = ({ expensesByDate }: Props) => {
+  const router = useRouter();
   if (!expensesByDate) return null;
 
   return (
-    <View id="expenses_list_table_container" className="w-full px-4">
-      {Array.from(expensesByDate).map(([key, val], index) => {
-        const total = getTotal(val.map((doc: Expense) => doc.amount || 0));
+    <View className="gap-3">
+      {Array.from(expensesByDate).map(([key, expenses]) => {
         // Keys are "dd/mm/yy"; the label shows "dd.mm".
         const dayMonth = key.split("/").slice(0, 2).join(".");
+        const isToday = isEqualToformattedDates(new Date().toISOString(), key);
         return (
-          <View key={key} className="w-full mb-4">
-            {index > 0 && <Separator />}
-            <View className="flex flex-row justify-between mt-2">
-              <ThemedText className="text-left font-bold text-fg-500">
-                {isEqualToformattedDates(new Date().toISOString(), key)
-                  ? `Today ${dayMonth}`
-                  : dayMonth}
-              </ThemedText>
-              <ThemedText className="text-right pr-2 font-bold text-fg-500">
-                {formatCurrency(total)}
-              </ThemedText>
+          <View key={key}>
+            <View className="h-9 flex-row items-center justify-between border-b border-neon-accent/[0.22]">
+              <NeonText accessibilityRole="header" className={isToday ? "text-[17px] text-neon-accent" : "text-[17px]"}>
+                {isToday ? `Today ${dayMonth}` : dayMonth}
+              </NeonText>
+              <NeonText font="mono" className="text-[15px] text-neon-muted">
+                {formatCurrency(getTotal(expenses.map(({ amount }) => amount || 0)))}
+              </NeonText>
             </View>
-            <View className="">
-              {val.map((doc: Expense, index: number) => (
-                <View
-                  key={key + "_" + index}
-                  className="flex-row justify-between"
-                >
-                  <View className="flex flex-row items-center gap-2">
-                    <View
-                      className={cn(
-                        "size-2 rounded-full",
-                        CATEGORY_COLORS[doc.category].bg,
-                      )}
-                    />
-                    <Link href={{ pathname: "/edit-expense", params: { id: String(doc.id) } }}>
-                      <ThemedText className="text-fg-300">
-                        {(doc.tag as ExpenseTag)?.name}
-                      </ThemedText>
-                    </Link>
-                    {doc.comment && (
-                      <ThemedText className="text-fg-500 italic text-xs ml-1 border border-bg-300 px-2 rounded-sm">
-                        {doc.comment}
-                      </ThemedText>
-                    )}
-                  </View>
-                  <ThemedText className="w-20 text-right pr-2 text-fg-300">
-                    {formatCurrency(doc.amount || 0, { noSymbol: true })}
-                  </ThemedText>
+            {expenses.map(({ id, category, tag, amount, comment }, index) => (
+              <Pressable
+                key={id ?? index}
+                onPress={() => router.push({ pathname: "/edit-expense", params: { id: String(id) } })}
+                accessibilityRole="button"
+                className="min-h-[46px] flex-row items-center gap-3 border-b border-neon-line active:bg-neon-panel"
+              >
+                <View className="size-3 rounded-[1px]" style={{ backgroundColor: getCategoryColor(category) }} />
+                <View className="flex-1 py-1">
+                  <NeonText numberOfLines={1} className="text-[18px] leading-[22px]">
+                    {(typeof tag === "object" && tag?.name) || getCategoryLabel(category)}
+                  </NeonText>
+                  {!!comment && (
+                    <NeonText font="medium" numberOfLines={1} className="text-[15px] leading-[18px] text-neon-muted">
+                      {comment}
+                    </NeonText>
+                  )}
                 </View>
-              ))}
-            </View>
+                <NeonText font="mono" className="text-[17px]">
+                  {formatCurrency(amount || 0, { noSymbol: true })}
+                </NeonText>
+              </Pressable>
+            ))}
           </View>
         );
       })}

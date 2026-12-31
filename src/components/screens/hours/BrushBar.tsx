@@ -1,11 +1,11 @@
 import { Pressable, ScrollView, View } from "react-native";
 
-import { ThemedText } from "@/components/styled-components/themed-text";
+import NeonText from "@/components/neon/NeonText";
 import { HourCategory } from "@/payload-types";
 import { needsWhiteText } from "@/util/hours/colors";
 import { cn } from "@/util/ui";
 
-const BUTTON = "h-[60px] min-w-14 items-center justify-center gap-[7px] rounded-[18px] bg-hours-surface px-1";
+const BUTTON = "h-14 min-w-[60px] items-center justify-center gap-1.5 rounded-sharp border border-neon-accent/[0.22] bg-neon-control px-1";
 
 type Props = {
   /** The categories that can be painted. */
@@ -24,12 +24,12 @@ type Props = {
 const BrushBar = ({ categories, brush, setBrush }: Props) => {
   const isErasing = brush === null;
   return (
-    <View className="h-[60px] flex-row gap-2">
+    <View className="h-14 flex-row gap-1.5">
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="grow gap-2"
+        contentContainerClassName="grow gap-1.5"
       >
         {categories.map(({ id, label, color }) => {
           const isActive = brush === id;
@@ -44,19 +44,15 @@ const BrushBar = ({ categories, brush, setBrush }: Props) => {
               style={isActive && { backgroundColor: color }}
             >
               <View
-                className={cn("size-3.5 rounded", isWhite ? "bg-white" : "bg-hours-ink")}
+                className={cn("size-3 rounded-[1px]", isWhite ? "bg-white" : "bg-neon-page")}
                 style={!isActive && { backgroundColor: color }}
               />
-              <ThemedText
-                type="small"
+              <NeonText
                 numberOfLines={1}
-                className={cn(
-                  "font-semibold",
-                  isWhite ? "text-white" : isActive ? "text-hours-ink" : "text-hours-text",
-                )}
+                className={cn("text-[16px] leading-[18px]", isWhite ? "text-white" : isActive && "text-neon-page")}
               >
                 {label}
-              </ThemedText>
+              </NeonText>
             </Pressable>
           );
         })}
@@ -65,12 +61,10 @@ const BrushBar = ({ categories, brush, setBrush }: Props) => {
         onPress={() => setBrush(null)}
         accessibilityRole="button"
         accessibilityState={{ selected: isErasing }}
-        className={cn(BUTTON, isErasing && "bg-hours-text")}
+        className={cn(BUTTON, "w-[65px]", isErasing && "bg-neon-text")}
       >
-        <View className={cn("size-3.5 rounded border-2", isErasing ? "border-hours-ink" : "border-hours-muted")} />
-        <ThemedText type="small" className={cn("font-semibold", isErasing ? "text-hours-ink" : "text-hours-text")}>
-          Erase
-        </ThemedText>
+        <View className={cn("size-3 rounded-[1px] border-2", isErasing ? "border-neon-page" : "border-neon-muted")} />
+        <NeonText className={cn("text-[16px] leading-[18px]", isErasing && "text-neon-page")}>Erase</NeonText>
       </Pressable>
     </View>
   );

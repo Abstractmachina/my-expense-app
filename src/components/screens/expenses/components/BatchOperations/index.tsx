@@ -1,16 +1,20 @@
-import { ThemedText } from "@/components/styled-components/themed-text";
 import { View } from "react-native";
+
+import NeonText from "@/components/neon/NeonText";
 import ChangeCategoryForm from "./ChangeCategoryForm";
 
-type Props = {};
-
-const BatchOperationsPanel = (props: Props) => {
-  return (
-    <View>
-      <ThemedText type="h1">Change Category</ThemedText>
-      <ChangeCategoryForm />
-    </View>
-  );
-};
+/**
+ * Changes to many expenses at once.
+ *
+ * @returns The forms.
+ */
+const BatchOperationsPanel = () => (
+  <View className="gap-3">
+    <NeonText accessibilityRole="header" className="text-[20px]">
+      Change category
+    </NeonText>
+    <ChangeCategoryForm />
+  </View>
+);
 
 export default BatchOperationsPanel;

@@ -3,10 +3,8 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import MonthPicker from "@/components/inputs/MonthPicker";
 
 // lucide-react-native ships ES modules that Jest cannot load, so the icons are stubbed.
-jest.mock("lucide-react-native", () => ({
-  ChevronLeft: () => null,
-  Triangle: () => null,
-}));
+jest.mock("lucide-react-native", () => ({}));
+jest.mock("@/components/rnr/icon", () => ({ Icon: () => null }));
 
 describe("MonthPicker", () => {
   beforeEach(() => {

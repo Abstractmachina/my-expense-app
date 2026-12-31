@@ -1,18 +1,20 @@
 import Collapsible from "@/components/layout/Collapsible";
-import Loader from "@/components/animated/Loader";
 import { useExpenseQuery } from "@/lib/queries/expensesQueries";
-import { View } from "react-native";
+import { X } from "lucide-react-native";
+import { ActivityIndicator, View } from "react-native";
+
+import IconButton from "@/components/neon/IconButton";
+import NeonScreen from "@/components/neon/NeonScreen";
+import { NEON } from "@/lib/theme";
 import AmountPanel from "./AmountPanel";
 import CategoriesPanel from "./categories-panel";
 import CommentPanel from "./CommentPanel";
 import DatePanel from "./DatePanel";
 import EditViewController from "./EditViewController";
-import EditViewHeader from "./EditViewHeader";
 import DeleteButton from "./DeleteButton";
 import Providers from "./Providers";
 import SubmitButton from "./SubmitButton";
 import TagsPanel from "./TagsPanel";
-import { ThemedView } from "@/components/styled-components/themed-view";
 
 type Props = {
   id?: string;
@@ -33,8 +35,8 @@ export const EditView = ({ id, onSaved, onClose }: Props) => {
   // The form reads existingDoc once, on mount, so it must not render before the load finishes.
   if (isLoading) {
     return (
-      <View className="flex-1 items-center justify-center">
-        <Loader />
+      <View className="flex-1 items-center justify-center bg-neon-page">
+        <ActivityIndicator color={NEON.accent} accessibilityLabel="Loading" />
       </View>
     );
   }
@@ -51,21 +53,25 @@ export const EditView = ({ id, onSaved, onClose }: Props) => {
         onSaved={onSaved}
         key={componentKey}
       >
-        <ThemedView className="flex flex-col h-full">
-          <EditViewHeader onClose={onClose} />
+        <NeonScreen
+          title={typedDoc ? "Edit expense" : "Add expense"}
+          hasTabBar={false}
+          actions={onClose && <IconButton icon={X} size={24} label="Close" onPress={onClose} className="-mr-2.5" />}
+          footer={
+            <View className="flex-row gap-2.5">
+              <DeleteButton />
+              <SubmitButton className="flex-1" />
+            </View>
+          }
+        >
           <AmountPanel />
-          <Collapsible>
+          <Collapsible className="gap-2.5">
             <CategoriesPanel />
             <TagsPanel />
             <DatePanel />
             <CommentPanel />
           </Collapsible>
-
-          <View className="flex flex-row items-center">
-            <SubmitButton className="grow"/>
-            <DeleteButton />
-          </View>
-        </ThemedView>
+        </NeonScreen>
       </EditViewController>
     </Providers>
   );

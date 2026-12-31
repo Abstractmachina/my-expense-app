@@ -1,4 +1,4 @@
-import { Toaster } from '@/components/rnr/sonner';
+import NeonToaster from '@/components/neon/NeonToaster';
 import { PropsWithChildren } from 'react';
 
 type Props = {};
@@ -8,7 +8,7 @@ const Providers = ({ children }: Props & PropsWithChildren) => {
   return (
     <>
       {children}
-      <Toaster />
+      <NeonToaster />
     </>
   );
 };

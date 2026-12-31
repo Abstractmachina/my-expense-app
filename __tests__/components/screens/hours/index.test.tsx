@@ -9,6 +9,7 @@ import { Hour, HourCategory } from '@/payload-types';
 import { blocksToSlots, emptyDay, fillSlots, slotsToBlocks } from '@/util/hours/slots';
 
 // lucide-react-native and rn-primitives ship ES modules that Jest cannot load, so they are stubbed.
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('lucide-react-native', () => ({}));
 jest.mock('@/components/rnr/icon', () => ({ Icon: () => null }));
 jest.mock('sonner-native', () => ({}));
@@ -86,7 +87,7 @@ async function scroll(...distances: number[]) {
 }
 
 /**
- * Drags over the grid, laid out as 400 x 440: a cell is 100 wide and 40 high, and the first row is 07:00.
+ * Drags over the grid, laid out as 400 x 400: a cell is 100 wide and 40 high, and the first row is 07:00.
  *
  * @param points - The touch positions, first to last.
  * @param release - Whether to lift the finger at the end.
@@ -107,7 +108,7 @@ async function renderScreen() {
       <HoursScreen />
     </QueryClientProvider>,
   );
-  await fireEvent(screen.getByTestId('day-grid'), 'layout', { nativeEvent: { layout: { width: 400, height: 440 } } });
+  await fireEvent(screen.getByTestId('day-grid'), 'layout', { nativeEvent: { layout: { width: 400, height: 400 } } });
 }
 
 describe('HoursScreen', () => {
@@ -203,19 +204,37 @@ describe('HoursScreen', () => {
     await renderScreen();
     await screen.findByText('1h 00m');
     const visible = () => screen.getByTestId('hour-column').props.accessibilityValue.text;
-    expect(visible()).toBe('07:00 to 18:00');
+    expect(visible()).toBe('07:00 to 17:00');
 
     // A row is 40 high; the hours follow the finger, both ways within one drag.
     await scroll(85);
-    expect(visible()).toBe('05:00 to 16:00');
+    expect(visible()).toBe('05:00 to 15:00');
     await scroll(120, 40);
-    expect(visible()).toBe('04:00 to 15:00');
+    expect(visible()).toBe('04:00 to 14:00');
 
     await scroll(2000);
-    expect(visible()).toBe('00:00 to 11:00');
+    expect(visible()).toBe('00:00 to 10:00');
     await scroll(-2000);
-    expect(visible()).toBe('07:00 to 18:00');
+    expect(visible()).toBe('07:00 to 17:00');
     expect(saves).toEqual([]);
+  });
+
+  it('scrolls with the Earlier and Later buttons, within the day', async () => {
+    await renderScreen();
+    await screen.findByText('1h 00m');
+    const visible = () => screen.getByTestId('hour-column').props.accessibilityValue.text;
+    // Today stops one hour past the current one.
+    expect(screen.getByRole('button', { name: 'Later' })).toBeDisabled();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Earlier' }));
+    expect(visible()).toBe('03:00 to 13:00');
+    await fireEvent.press(screen.getByRole('button', { name: 'Earlier' }));
+    expect(visible()).toBe('00:00 to 10:00');
+    expect(screen.getByRole('button', { name: 'Earlier' })).toBeDisabled();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Later' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Later' }));
+    expect(visible()).toBe('07:00 to 17:00');
   });
 
   it('paints the hours scrolled into view, up to midnight on past days', async () => {
@@ -224,7 +243,7 @@ describe('HoursScreen', () => {
     await screen.findByText('2h 00m');
 
     await scroll(-2000);
-    await drag([{ x: 350, y: 430 }]);
+    await drag([{ x: 350, y: 390 }]);
     await waitFor(() => expect(savedDay('2026-12-21')[95]).toBe(CODING));
   });
 
@@ -233,9 +252,9 @@ describe('HoursScreen', () => {
     const column = screen.getByTestId('hour-column');
 
     await fireEvent(column, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
-    expect(screen.getByTestId('hour-column').props.accessibilityValue.text).toBe('06:00 to 17:00');
+    expect(screen.getByTestId('hour-column').props.accessibilityValue.text).toBe('06:00 to 16:00');
     await fireEvent(column, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
-    expect(screen.getByTestId('hour-column').props.accessibilityValue.text).toBe('07:00 to 18:00');
+    expect(screen.getByTestId('hour-column').props.accessibilityValue.text).toBe('07:00 to 17:00');
   });
 
   it('does not overwrite a day it cannot read', async () => {
@@ -291,7 +310,7 @@ describe('HoursScreen', () => {
     expect(await screen.findByText('PhD 1h 00m', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'PhD' })).toBeNull();
 
-    await fireEvent.press(screen.getByRole('tab', { name: 'Week' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Week' }));
     expect(await screen.findByText('PhD')).toBeTruthy();
     expect(screen.queryByText('Admin')).toBeNull();
   });
@@ -306,7 +325,7 @@ describe('HoursScreen', () => {
 
   it('sums up the week and filters by day', async () => {
     await renderScreen();
-    await fireEvent.press(screen.getByRole('tab', { name: 'Week' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Week' }));
 
     expect(await screen.findByText('This week, 21 to 27 Dec')).toBeTruthy();
     expect(await screen.findByText('3h 00m')).toBeTruthy();
@@ -328,7 +347,7 @@ describe('HoursScreen', () => {
     /** Opens the month view and waits for its data: 1h PhD today, 2h Reading yesterday. */
     async function openMonthView() {
       await renderScreen();
-      await fireEvent.press(screen.getByRole('tab', { name: 'Month' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Month' }));
       await screen.findByText('3h 00m');
     }
 
@@ -379,7 +398,7 @@ describe('HoursScreen', () => {
       await fireEvent.press(screen.getByLabelText('Previous month'));
       expect(await screen.findByText('Full height is 11 hours')).toBeTruthy();
       expect(screen.getByText('November 2026')).toBeTruthy();
-      expect(screen.getByLabelText('Mon 30 Nov, 10h 15m')).toHaveStyle({ height: 52 });
+      expect(screen.getByLabelText('Mon 30 Nov, 10h 15m')).toHaveStyle({ height: 50 });
 
       await fireEvent.press(screen.getByLabelText('Next month'));
       expect(screen.getByText('December 2026')).toBeTruthy();

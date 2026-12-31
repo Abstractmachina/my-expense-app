@@ -1,9 +1,7 @@
 import DatePicker from "@/components/inputs/DatePicker";
-import { ThemedText } from "@/components/styled-components/themed-text";
-import { cn } from "@/util/ui";
 import { useContext, useMemo, useState } from "react";
-import { Pressable } from "react-native";
 import { EditViewContext } from "./EditViewContext";
+import FieldRow from "./FieldRow";
 
 type Props = {};
 
@@ -21,19 +19,7 @@ const DatePanel = (props: Props) => {
 
   return (
     <>
-      <Pressable
-        onPress={() => setIsPickerOpen(true)}
-        className={cn(
-          "bg-zinc-800 w-full border-none px-8 py-4 m-0 text-xl font-bold",
-          "flex flex-row justify-between items-center",
-        )}
-        accessibilityRole="button"
-      >
-        <ThemedText type="h2">Date</ThemedText>
-        <ThemedText type="description" numberOfLines={1}>
-          {processedDate?.toLocaleDateString() || ""}
-        </ThemedText>
-      </Pressable>
+      <FieldRow label="Date" value={processedDate?.toLocaleDateString()} onPress={() => setIsPickerOpen(true)} />
       <DatePicker
         value={ctx?.selectedDate}
         onChange={handleOnDateChange}

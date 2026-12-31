@@ -14,7 +14,7 @@ const FONT_CLASS = {
 type Props = TextProps & { font?: keyof typeof FONT_CLASS };
 
 /**
- * Text of the Climbing screens.
+ * Text of the neon screens.
  *
  * @param props - Text props and the font; semibold by default.
  * @returns The text element.

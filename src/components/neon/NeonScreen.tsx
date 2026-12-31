@@ -11,8 +11,9 @@ import NeonText from "./NeonText";
 
 const TITLE_GLOW = { textShadowColor: "rgba(0,240,255,0.5)", textShadowRadius: 10, textShadowOffset: { width: 0, height: 0 } };
 
+const ALL_EDGES: Edge[] = ["top", "left", "right", "bottom"];
 // On Android the tab bar already keeps clear of the bottom edge.
-const EDGES: Edge[] = Platform.OS === "android" ? ["top", "left", "right"] : ["top", "left", "right", "bottom"];
+const TAB_EDGES: Edge[] = Platform.OS === "android" ? ["top", "left", "right"] : ALL_EDGES;
 
 type Props = {
   title: string;
@@ -28,17 +29,19 @@ type Props = {
   footer?: ReactNode;
   /** `false` if the content scrolls by itself. */
   isScrollable?: boolean;
+  /** `false` if the screen covers the tab bar. */
+  hasTabBar?: boolean;
   children?: ReactNode;
 };
 
 /**
- * The frame of a Climbing screen: header, scrolling content and footer, in a column as wide as a phone.
+ * The frame of a neon screen: header, scrolling content and footer, in a column as wide as a phone.
  *
  * @param props - The title and the parts of the screen.
  * @returns The screen.
  */
-const NeonScreen = ({ title, subtitle, onBack, actions, top, footer, isScrollable = true, children }: Props) => (
-  <SafeAreaView edges={EDGES} className="flex-1 bg-neon-page">
+const NeonScreen = ({ title, subtitle, onBack, actions, top, footer, isScrollable = true, hasTabBar = true, children }: Props) => (
+  <SafeAreaView edges={hasTabBar ? TAB_EDGES : ALL_EDGES} className="flex-1 bg-neon-page">
     <KeyboardAvoidingView behavior="padding" className="flex-1">
       <View className="w-full max-w-[430px] flex-1 gap-2.5 self-center pt-4">
         <View className={cn("h-[50px] flex-row items-center px-5", onBack && "pl-2")}>

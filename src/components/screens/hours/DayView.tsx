@@ -1,9 +1,11 @@
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
-import { Icon } from "@/components/rnr/icon";
-import { ThemedText } from "@/components/styled-components/themed-text";
+import NeonButton from "@/components/neon/NeonButton";
+import NeonText from "@/components/neon/NeonText";
+import Pager from "@/components/neon/Pager";
+import Panel from "@/components/neon/Panel";
 import { useHasUnsentHours, useSaveHoursDayMutation } from "@/lib/mutations/hoursMutations";
 import { useHourCategoriesQuery } from "@/lib/queries/hourCategoriesQueries";
 import { useHoursDayQuery } from "@/lib/queries/hoursQueries";
@@ -18,12 +20,13 @@ import {
   SLOT_MINUTES,
   SLOTS_PER_DAY,
 } from "@/util/hours/slots";
-import { cn } from "@/util/ui";
 import BrushBar from "./BrushBar";
 import DayGrid, { VISIBLE_HOURS } from "./DayGrid";
 
 const DEFAULT_START_HOUR = 7;
 const LAST_START_HOUR = 24 - VISIBLE_HOURS;
+// How far the Earlier and Later buttons scroll.
+const HOUR_STEP = 4;
 
 type Drag = { base: DaySlots; from: number; to: number };
 
@@ -149,55 +152,30 @@ const DayView = ({ now }: Props) => {
   }
 
   return (
-    <View className="flex-1 gap-2.5">
-      <View className="-mx-3 flex-row items-center justify-between">
-        <Pressable
-          onPress={() => openDay(addDays(dateKey, -1))}
-          accessibilityRole="button"
-          accessibilityLabel="Previous day"
-          className="size-11 items-center justify-center"
-        >
-          <Icon as={ChevronLeft} size={20} strokeWidth={2.4} className="text-hours-text" />
-        </Pressable>
-        <ThemedText accessibilityLiveRegion="polite" className="font-semibold text-hours-text">
-          {formatDayTitle(dateKey, todayKey)}
-        </ThemedText>
-        <Pressable
-          onPress={() => openDay(addDays(dateKey, 1))}
-          disabled={dateKey >= todayKey}
-          accessibilityRole="button"
-          accessibilityLabel="Next day"
-          className={cn("size-11 items-center justify-center", dateKey >= todayKey && "opacity-35")}
-        >
-          <Icon as={ChevronRight} size={20} strokeWidth={2.4} className="text-hours-text" />
-        </Pressable>
-      </View>
+    <View className="flex-1 gap-2.5 px-5 pb-3.5">
+      <Pager
+        title={formatDayTitle(dateKey, todayKey)}
+        unit="day"
+        onPrevious={() => openDay(addDays(dateKey, -1))}
+        onNext={dateKey < todayKey ? () => openDay(addDays(dateKey, 1)) : undefined}
+      />
 
-      <View className="h-[68px] flex-row items-center justify-between gap-2 rounded-[22px] bg-hours-accent pl-[18px] pr-3">
-        <View accessibilityLiveRegion="polite" className="flex-1 gap-[3px]">
-          <ThemedText
+      <Panel hasBrackets className="h-[68px] flex-row items-center gap-2 py-0 pr-[11px] pt-0">
+        <View accessibilityLiveRegion="polite" className="flex-1">
+          <NeonText
+            font="title"
             numberOfLines={1}
-            className="text-[28px] font-bold leading-[30px] tracking-tighter text-hours-ink"
-            style={{ fontVariant: ["tabular-nums"] }}
+            adjustsFontSizeToFit
+            className="text-[24px] leading-[30px] tracking-[1.4px]"
           >
             {headline}
-          </ThemedText>
-          <ThemedText type="small" numberOfLines={1} className="text-hours-ink">
+          </NeonText>
+          <NeonText numberOfLines={1} className="text-[16px] leading-[20px] text-neon-muted">
             {hint}
-          </ThemedText>
+          </NeonText>
         </View>
-        {undoStack.length > 0 && !drag && (
-          <Pressable
-            onPress={handleUndo}
-            accessibilityRole="button"
-            className="h-11 justify-center rounded-full bg-black/10 px-4"
-          >
-            <ThemedText type="small" className="font-semibold text-hours-ink">
-              Undo
-            </ThemedText>
-          </Pressable>
-        )}
-      </View>
+        {undoStack.length > 0 && !drag && <NeonButton label="Undo" onPress={handleUndo} />}
+      </Panel>
 
       <DayGrid
         slots={slots}
@@ -212,6 +190,23 @@ const DayView = ({ now }: Props) => {
         onDragEnd={handleDragEnd}
         onPaintSlot={handlePaintSlot}
       />
+
+      <View className="flex-row gap-1.5 pl-[34px]">
+        <NeonButton
+          label="Earlier"
+          icon={ChevronUp}
+          onPress={() => setStartHour(Math.max(0, startHour - HOUR_STEP))}
+          disabled={startHour === 0}
+          className="flex-1"
+        />
+        <NeonButton
+          label="Later"
+          icon={ChevronDown}
+          onPress={() => setStartHour(Math.min(maxStartHour, startHour + HOUR_STEP))}
+          disabled={startHour >= maxStartHour}
+          className="flex-1"
+        />
+      </View>
 
       <BrushBar categories={brushes} brush={brush} setBrush={setPickedBrush} />
     </View>

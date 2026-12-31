@@ -13,7 +13,7 @@ const CollapsibleContent = ({ children, className }: PropsWithChildren<Props>) =
   if (!isOpen) return null;
 
   return (
-    <View className={cn("py-4 px-8", className)}>
+    <View className={cn("py-3", className)}>
       {children}
     </View>
   );

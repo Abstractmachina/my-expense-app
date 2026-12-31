@@ -1,47 +1,56 @@
-import { useContext, useState } from 'react';
-import { TextInput, View, Text } from 'react-native';
-import { EditViewContext } from './EditViewContext';
-import { ThemedView } from '@/components/styled-components/themed-view';
+import { useContext, useState } from "react";
+import { TextInput } from "react-native";
 
-type Props = {};
+import NeonText from "@/components/neon/NeonText";
+import Panel from "@/components/neon/Panel";
+import { EditViewContext } from "./EditViewContext";
 
-const AmountPanel = (props: Props) => {
+/**
+ * Reads the amount from what is typed.
+ *
+ * @param text - Digits with at most one point, e.g. "12.5" or "12.".
+ * @returns The amount, or null if there is no number yet.
+ */
+export function parseAmount(text: string): number | null {
+  return /\d/.test(text) ? Number(text) : null;
+}
+
+/**
+ * The amount of the expense, in euros.
+ *
+ * @returns The input in a panel.
+ */
+const AmountPanel = () => {
   const ctx = useContext(EditViewContext);
-
-  const [inputValue, setInputValue] = useState<string>(ctx?.amount?.toString() ?? '');
-
+  const [inputValue, setInputValue] = useState<string>(ctx?.amount?.toString() ?? "");
 
   function handleChange(val: string) {
-    // Strictly limit to 2 decimals while typing
-    if (val === '' || /^\d*\.?\d{0,2}$/.test(val)) {
-      setInputValue(val); // Save as STRING so "12.50" and "12." don't break
-    }
+    // At most 2 decimals. Kept as text, so that "12." and "12.50" stay as typed.
+    if (!/^\d*\.?\d{0,2}$/.test(val)) return;
+    setInputValue(val);
+    // At once, because tapping Save does not take the focus away from the input.
+    ctx?.setAmount(parseAmount(val));
   }
 
   function handleBlur() {
-    // Commit the actual number to your context when they click away
-    ctx?.setAmount(inputValue === "" ? null : Number(inputValue));
-
-    // Optional: Auto-format to 2 decimals on blur (e.g., turn "12.5" into "12.50")
-    if (inputValue !== "") {
-      setInputValue(Number(inputValue).toFixed(2));
-    }
+    setInputValue(parseAmount(inputValue)?.toFixed(2) ?? "");
   }
 
   return (
-    <ThemedView className="flex flex-row justify-end items-end gap-4 px-6">
+    <Panel hasBrackets className="flex-row items-center gap-3 py-2 pt-2">
       <TextInput
-        className="text-[4rem] text-foreground w-full leading-tight h-32 text-right bg-transparent border-none"
+        accessibilityLabel="Amount in euros"
+        className="h-20 flex-1 bg-transparent text-right font-neon-title text-[40px] text-neon-text"
         keyboardType="decimal-pad"
         value={inputValue}
         onChangeText={handleChange}
         onBlur={handleBlur}
         autoFocus={ctx?.isNew}
       />
-      <View className="size-12 shrink-0 mb-10 border border-solid border-white rounded-full flex justify-center items-center ">
-        <Text className="text-fg-400 text-2xl">&euro;</Text>
-      </View>
-    </ThemedView>
+      <NeonText font="bold" className="text-[32px] leading-[40px] text-neon-accent">
+        €
+      </NeonText>
+    </Panel>
   );
 };
 

@@ -1,7 +1,4 @@
-import { ChevronLeft, Triangle } from "lucide-react-native";
-import { Pressable, Text, View } from "react-native";
-import { ThemedText } from "../styled-components/themed-text";
-import { Button } from "../rnr/button";
+import Pager from "@/components/neon/Pager";
 
 type Props = {
   selectedMonth: number;
@@ -10,6 +7,12 @@ type Props = {
   setSelectedYear: (year: number) => void;
 };
 
+/**
+ * Steps through the months, up to the current one.
+ *
+ * @param props - The month, its year and their setters.
+ * @returns The month between two arrows.
+ */
 const MonthPicker = ({
   selectedMonth,
   setSelectedMonth,
@@ -43,24 +46,12 @@ const MonthPicker = ({
   }
 
   return (
-    <View className="flex flex-row items-center justify-between">
-      <ThemedText className="text-primary-400 text-lg font-semibold">
-        {months[selectedMonth]} {selectedYear}
-      </ThemedText>
-      <View className="flex flex-row items-center gap-2">
-        <ArrowButton
-          orientation="left"
-          onPress={handleDecrease}
-          accessibilityLabel="Previous month"
-        />
-        <ArrowButton
-          orientation="right"
-          onPress={handleIncrease}
-          accessibilityLabel="Next month"
-          disabled={isCurrentMonth}
-        />
-      </View>
-    </View>
+    <Pager
+      title={`${months[selectedMonth]} ${selectedYear}`}
+      unit="month"
+      onPrevious={handleDecrease}
+      onNext={isCurrentMonth ? undefined : handleIncrease}
+    />
   );
 };
 
@@ -80,38 +71,3 @@ const months = [
   "November",
   "December",
 ] as const;
-
-type ArrowButtonProps = {
-  orientation?: "left" | "right" | "up" | "down";
-  onPress?: () => void;
-  accessibilityLabel?: string;
-  disabled?: boolean;
-};
-const ArrowButton = ({
-  orientation,
-  onPress,
-  accessibilityLabel,
-  disabled,
-}: ArrowButtonProps) => {
-  return (
-    <Button
-      className="rounded-full size-10 bg-primary-400 bg-opacity-75"
-      onPress={onPress}
-      accessibilityLabel={accessibilityLabel}
-      disabled={disabled}
-    >
-      <View style={{ transform: [{ rotate: getRotation(orientation) }] }}>
-				{/* <Triangle size={16} color="#3f3f46" fill="#3f3f46" /> */}
-				<ChevronLeft size={16} />
-      </View>
-    </Button>
-  );
-};
-
-function getRotation(orientation?: "left" | "right" | "up" | "down"): string {
-  if (orientation === "left") return "-0deg";
-  else if (orientation === "right") return "180deg";
-  else if (orientation === "up") return "-90deg";
-  else if (orientation === "down") return "-90deg";
-  else return "-0deg";
-}

@@ -55,7 +55,7 @@ const PillList = <T extends LabeledItem>({
           <View
             key={pageIndex}
             style={{ width: pageWidth }}
-            className="w-full flex-shrink-0 snap-start flex-row flex-wrap justify-between gap-y-3 gap-x-2 px-4"
+            className="w-full flex-shrink-0 snap-start flex-row flex-wrap justify-between gap-1.5"
           >
             {page.map((item) => (
               <PillButton

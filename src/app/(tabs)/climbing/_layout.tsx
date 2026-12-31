@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 
-import { Toaster } from "@/components/rnr/sonner";
+import NeonToaster from "@/components/neon/NeonToaster";
 import ClimbingGate from "@/components/screens/climbing/ClimbingGate";
 import { CLIMBING_TOASTER } from "@/lib/mutations/climbingMutations";
 import { NEON } from "@/lib/theme";
@@ -19,18 +19,7 @@ export default function ClimbingLayout() {
       <ClimbingGate>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: NEON.page } }} />
       </ClimbingGate>
-      <Toaster
-        id={CLIMBING_TOASTER}
-        theme="dark"
-        position="bottom-center"
-        offset={8}
-        toastOptions={{
-          style: { backgroundColor: NEON.sheet, borderColor: NEON.text, borderWidth: 1, borderRadius: 2 },
-          titleStyle: { color: NEON.text, fontFamily: "Rajdhani-SemiBold", fontSize: 16, fontWeight: "normal" },
-          actionButtonStyle: { backgroundColor: NEON.text, borderRadius: 2, height: 44, paddingHorizontal: 16 },
-          actionButtonTextStyle: { color: NEON.page, fontFamily: "Rajdhani-Bold", fontSize: 16, fontWeight: "normal" },
-        }}
-      />
+      <NeonToaster id={CLIMBING_TOASTER} position="bottom-center" offset={8} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { Pressable } from "react-native";
-import { ThemedText } from "@/components/styled-components/themed-text";
+import NeonText from "@/components/neon/NeonText";
 import { cn } from "@/util/ui";
 import { PropsWithChildren } from "react";
 
@@ -13,8 +13,8 @@ const PillButton = ({ onPress, isActive, className , children}: Props & PropsWit
   return (
     <Pressable
       className={cn(
-        "grow px-4 py-2 bg-bg-500 text-primary-300 border border-fg-300 rounded-full whitespace-nowrap flex flex-row justify-center text-nowrap",
-        isActive && " bg-primary-400 active:bg-primary-300",
+        "h-11 grow items-center justify-center rounded-sharp bg-neon-option px-3.5 active:opacity-60",
+        isActive && "bg-neon-accent/[0.16]",
         className,
       )}
       onPress={onPress}
@@ -23,9 +23,9 @@ const PillButton = ({ onPress, isActive, className , children}: Props & PropsWit
         selected: isActive,
       }}
     >
-      <ThemedText type="description" numberOfLines={1}>
+      <NeonText numberOfLines={1} className={cn("text-[17px]", isActive && "text-neon-accent")}>
         {children}
-      </ThemedText>
+      </NeonText>
     </Pressable>
   );
 };

@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { Modal, Platform, View } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 
-import { Button } from "@/components/rnr/button";
-import { Text } from "@/components/rnr/text";
+import NeonButton from "@/components/neon/NeonButton";
 
 
 type Props = {
@@ -68,17 +67,16 @@ function DatePicker({ value, onChange, open, onClose }: Props) {
 
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <View className="flex-1 justify-end bg-black/40">
-        <View className="bg-zinc-800 p-4">
+      <View className="flex-1 justify-end bg-black/[0.72]">
+        <View className="border-t-2 border-neon-text bg-neon-sheet p-4">
           <DateTimePicker
             mode="date"
             display="inline"
+            themeVariant="dark"
             value={selected ?? new Date()}
             onValueChange={(_event, date) => handleSelect(date)}
           />
-          <Button variant="outline" onPress={onClose}>
-            <Text>Done</Text>
-          </Button>
+          <NeonButton label="Done" onPress={onClose} />
         </View>
       </View>
     </Modal>

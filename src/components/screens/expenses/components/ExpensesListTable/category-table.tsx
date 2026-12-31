@@ -1,113 +1,72 @@
-import { ThemedText } from "@/components/styled-components/themed-text";
+import { View } from "react-native";
+
+import NeonText from "@/components/neon/NeonText";
+import Panel from "@/components/neon/Panel";
 import { Expense } from "@/payload-types";
 import { formatCurrency } from "@/util/currency/format-currency";
 import { formatDateTime } from "@/util/formatDateTime";
 import { getTotal } from "@/util/math/getTotal";
-import { capitalizeFirstLetter } from "@/util/string/capitalizeFirstLetter";
-import { cn } from "@/util/ui";
-import { View } from "react-native";
-import { CATEGORY_COLORS, CategoryType } from "./CATEGORY_COLORS";
-import Card from "@/components/layout/card";
+import { getCategoryColor, getCategoryLabel } from "./CATEGORY_COLORS";
 
 type Props = {
   expenses: Map<string, Map<string, Expense[]>>;
 };
 
-const CategoryTable = ({ expenses }: Props) => {
-  let variableExpenditure: number = 0;
-  let fixedExpenditure: number = 0;
-  for (const category of Array.from(expenses.keys())) {
-    if (category === "taxes" || category === "business") {
-      for (const group of Array.from(expenses.get(category)?.values() || [])) {
-        const total = getTotal(group.map((doc: Expense) => doc.amount || 0));
-        fixedExpenditure += total;
-      }
-    } else {
-      for (const group of Array.from(expenses.get(category)?.values() || [])) {
-        const total = getTotal(group.map((doc: Expense) => doc.amount || 0));
-        variableExpenditure += total;
-      }
-    }
-  }
+/**
+ * Adds up expenses.
+ *
+ * @param expenses - The expenses.
+ * @returns The sum of their amounts.
+ */
+const sumOf = (expenses: Expense[]): number => getTotal(expenses.map(({ amount }) => amount || 0));
 
-  return (
-    <View
-      id="expenses_list_table_container"
-      className="w-full flex flex-col gap-2"
-    >
-      {Array.from(expenses).map(([key, val], index) => {
-        const total = getTotal(
-          Array.from(val).map((group) =>
-            getTotal(group[1].map((doc: Expense) => doc.amount || 0)),
-          ),
-        );
-
-        return (
-          <Card
-            key={"categoryTable_" + key}
-            className="w-full border border-fg-500/25"
-          >
-            <View className="flex flex-row justify-between">
-              <ThemedText
-                className={cn(
-                  "text-left font-bold text-fg-500",
-                  CATEGORY_COLORS[key as CategoryType].text,
-                )}
-              >
-                {capitalizeFirstLetter(key)}
-              </ThemedText>
-              <ThemedText
-                className={cn(
-                  "text-right pr-2 font-bold text-fg-500",
-                  CATEGORY_COLORS[key as CategoryType].text,
-                )}
-              >
-                {formatCurrency(total)}
-              </ThemedText>
+/**
+ * The expenses of a month by category, and by tag within each.
+ *
+ * @param props - The expenses by category and tag.
+ * @returns A panel per category.
+ */
+const CategoryTable = ({ expenses }: Props) => (
+  <View className="gap-2.5">
+    {Array.from(expenses).map(([category, tags]) => (
+      <Panel key={category} className="gap-2">
+        <View className="flex-row items-center gap-3">
+          <View className="size-3 rounded-[1px]" style={{ backgroundColor: getCategoryColor(category) }} />
+          <NeonText accessibilityRole="header" font="bold" numberOfLines={1} className="flex-1 text-[18px]">
+            {getCategoryLabel(category)}
+          </NeonText>
+          <NeonText font="mono" className="text-[17px]">
+            {formatCurrency(sumOf(Array.from(tags.values()).flat()))}
+          </NeonText>
+        </View>
+        {Array.from(tags).map(([tag, tagged]) => (
+          <View key={tag} className="border-t border-neon-empty pt-1.5">
+            <View className="flex-row items-center gap-3">
+              <NeonText numberOfLines={1} className="flex-1 text-[17px]">
+                {tag}
+              </NeonText>
+              <NeonText font="mono" className="text-[15px]">
+                {formatCurrency(sumOf(tagged))}
+              </NeonText>
             </View>
-            {Array.from(val).map(([key2, val2]) => (
-              <View
-                key={"tagGroup_" + key2}
-                id={"tag-group-container_" + key2}
-                className="w-full"
-              >
-                <View className="flex flex-row justify-between">
-                  <ThemedText className="text-left text-fg-300 font-medium">
-                    {key2}
-                  </ThemedText>
-                  <ThemedText className="text-right pr-2 text-fg-300">
-                    {formatCurrency(
-                      getTotal(val2.map((doc: Expense) => doc.amount || 0)),
-                    )}
-                  </ThemedText>
-                </View>
-                {val2.map((doc: Expense, docIndex: number) => (
-                  <View
-                    key={key2 + "_" + docIndex}
-                    className="flex-row justify-between pl-4"
-                  >
-                    <View className="flex flex-row items-center gap-2">
-                      <ThemedText className="text-fg-500 italic text-sm">
-                        {formatDateTime(doc.date)}
-                      </ThemedText>
-                      {doc.comment && (
-                        <ThemedText className="text-fg-500 italic text-xs ml-1 border border-bg-300 px-2 rounded-sm">
-                          {doc.comment}
-                        </ThemedText>
-                      )}
-                    </View>
-                    <ThemedText className="w-20 text-right text-sm pr-2 text-fg-500">
-                      {formatCurrency(doc.amount || 0, { noSymbol: true })}
-                    </ThemedText>
-                  </View>
-                ))}
+            {tagged.map(({ id, date, comment, amount }, index) => (
+              <View key={id ?? index} className="flex-row items-center gap-3">
+                <NeonText font="medium" className="text-[15px] text-neon-muted">
+                  {formatDateTime(date)}
+                </NeonText>
+                <NeonText font="medium" numberOfLines={1} className="flex-1 text-[15px] text-neon-muted">
+                  {comment}
+                </NeonText>
+                <NeonText font="mono" className="text-[14px] text-neon-muted">
+                  {formatCurrency(amount || 0, { noSymbol: true })}
+                </NeonText>
               </View>
             ))}
-          </Card>
-        );
-      })}
-    </View>
-  );
-};
+          </View>
+        ))}
+      </Panel>
+    ))}
+  </View>
+);
 
 export default CategoryTable;

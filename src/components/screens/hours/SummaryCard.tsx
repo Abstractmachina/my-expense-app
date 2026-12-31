@@ -1,9 +1,6 @@
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
-import { Pressable, View } from "react-native";
-
-import { Icon } from "@/components/rnr/icon";
-import { ThemedText } from "@/components/styled-components/themed-text";
-import { cn } from "@/util/ui";
+import NeonText from "@/components/neon/NeonText";
+import Pager from "@/components/neon/Pager";
+import Panel from "@/components/neon/Panel";
 
 type Props = {
   title: string;
@@ -18,40 +15,26 @@ type Props = {
 };
 
 /**
- * The headline card of the week and month views, with arrows to other periods.
+ * The top of the week and month views: arrows to other periods and a panel with the total.
  *
  * @param props - The texts to show and the step handler.
- * @returns The card.
+ * @returns The arrows and the panel.
  */
-const SummaryCard = ({ title, total, note, period, isCurrent, onStep }: Props) => {
-  return (
-    <View className="gap-1.5 rounded-[26px] bg-hours-accent pb-5 pl-5 pr-2 pt-2">
-      <View className="flex-row items-center justify-between">
-        <ThemedText className="text-[15px] font-semibold text-hours-ink">{title}</ThemedText>
-        <View className="flex-row gap-1">
-          <Pressable
-            onPress={() => onStep(-1)}
-            accessibilityRole="button"
-            accessibilityLabel={`Previous ${period}`}
-            className="size-11 items-center justify-center rounded-full bg-black/10"
-          >
-            <Icon as={ChevronLeft} size={18} strokeWidth={2.4} className="text-hours-ink" />
-          </Pressable>
-          <Pressable
-            onPress={() => onStep(1)}
-            disabled={isCurrent}
-            accessibilityRole="button"
-            accessibilityLabel={`Next ${period}`}
-            className={cn("size-11 items-center justify-center rounded-full bg-black/10", isCurrent && "opacity-45")}
-          >
-            <Icon as={ChevronRight} size={18} strokeWidth={2.4} className="text-hours-ink" />
-          </Pressable>
-        </View>
-      </View>
-      <ThemedText className="text-[56px] font-bold leading-[60px] tracking-tighter text-hours-ink">{total}</ThemedText>
-      <ThemedText className="text-[15px] text-hours-ink">{note}</ThemedText>
-    </View>
-  );
-};
+const SummaryCard = ({ title, total, note, period, isCurrent, onStep }: Props) => (
+  <>
+    <Pager
+      title={title}
+      unit={period}
+      onPrevious={() => onStep(-1)}
+      onNext={isCurrent ? undefined : () => onStep(1)}
+    />
+    <Panel hasBrackets className="py-3 pt-3">
+      <NeonText font="title" className="text-[30px] leading-[38px] tracking-[1.8px]">
+        {total}
+      </NeonText>
+      <NeonText className="text-[17px] leading-[22px] text-neon-muted">{note}</NeonText>
+    </Panel>
+  </>
+);
 
 export default SummaryCard;

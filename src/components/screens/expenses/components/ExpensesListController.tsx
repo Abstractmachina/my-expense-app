@@ -1,129 +1,93 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { ActivityIndicator, View } from "react-native";
 
-import { Expense, ExpenseTag } from "@/payload-types";
-
-import { Tabs, TabsContent } from "@/components/rnr/tabs";
-import { ThemedText } from "@/components/styled-components/themed-text";
-import { ThemedView } from "@/components/styled-components/themed-view";
+import NeonButton from "@/components/neon/NeonButton";
+import NeonScreen from "@/components/neon/NeonScreen";
+import NeonText from "@/components/neon/NeonText";
 import { useExpensesQuery } from "@/lib/queries/expensesQueries";
 import { useExpenseTagsQuery } from "@/lib/queries/expenseTagsQueries";
+import { NEON } from "@/lib/theme";
+import { Expense, ExpenseTag } from "@/payload-types";
 import { formatDateTime, isEqualToformattedDates } from "@/util/formatDateTime";
 import { getTotal } from "@/util/math/getTotal";
-import { ScrollView, View } from "react-native";
 import BatchOperationsPanel from "./BatchOperations";
-import HeaderPanel from "./header-panel";
-import TabNav from "./ExpensesListTable/tab-nav";
 import CategoryCompositionBar from "./ExpensesListTable/category-composition-bar";
 import CategorySelectionNav from "./ExpensesListTable/category-selection-nav";
-import DateTable from "./ExpensesListTable/date-table";
 import CategoryTable from "./ExpensesListTable/category-table";
-import Loader from "@/components/animated/Loader";
+import DateTable from "./ExpensesListTable/date-table";
+import TabNav, { ExpensesTab } from "./ExpensesListTable/tab-nav";
+import HeaderPanel from "./header-panel";
 
-type Props = {};
-
-const ExpensesListController = ({}: Props) => {
-  const [selectedMonth, setSelectedMonth] = useState<number>(
-    new Date().getMonth(),
-  );
-  const [selectedYear, setSelectedYear] = useState<number>(
-    new Date().getFullYear(),
-  );
-  const [selectedTab, setSelectedTab] = useState<string>("date");
+/**
+ * Loads the expenses of a month and shows them by date or category.
+ *
+ * @returns The screen without its add button.
+ */
+const ExpensesListController = () => {
+  const [selectedMonth, setSelectedMonth] = useState(() => new Date().getMonth());
+  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
+  const [selectedTab, setSelectedTab] = useState<ExpensesTab>("date");
 
   const expensesQuery = useExpensesQuery(selectedYear, selectedMonth);
-  const expenseTagsQuery = useExpenseTagsQuery();
-  const [loading, setLoading] = useState(
-    expensesQuery.data && expenseTagsQuery.data ? false : true,
-  );
+  const tagsQuery = useExpenseTagsQuery();
+  const expenses = expensesQuery.data;
+  const tags = tagsQuery.data;
 
-  useEffect(() => {
-    if (expensesQuery.data && expenseTagsQuery.data) setLoading(false);
-    else setLoading(true);
-  }, [expensesQuery.data, expenseTagsQuery.data]);
+  const byDate = useMemo(() => expenses && tags && _orderExpensesByDay(expenses, tags), [expenses, tags]);
+  const byCategory = useMemo(() => expenses && _sortExpensesByCategory(expenses), [expenses]);
+  const monthlyTotal = useMemo(() => expenses && getTotal(expenses.map(({ amount }) => amount || 0)), [expenses]);
 
-  const sortedExpensesByDate = useMemo<
-    Map<string, Expense[]> | undefined
-  >(() => {
-    if (selectedTab === "category") return undefined;
-
-    const results =
-      expensesQuery.data && expenseTagsQuery.data
-        ? _orderExpensesByDay(expensesQuery.data, expenseTagsQuery.data)
-        : undefined;
-    setLoading(false);
-    return results;
-  }, [expensesQuery.data, expenseTagsQuery.data, selectedTab]);
-
-  const sortedExpensesByCategory = useMemo<
-    Map<string, Map<string, Expense[]>> | undefined
-  >(() => {
-    if (selectedTab === "date") return undefined;
-
-    const results = expensesQuery.data
-      ? _sortExpensesByCategory(expensesQuery.data)
-      : undefined;
-    setLoading(false);
-    return results;
-  }, [expensesQuery.data, selectedTab]);
-
-  // Monthly total: sum of every expense loaded for the selected month.
-  const monthlyTotal = useMemo(
-    () =>
-      getTotal(
-        (expensesQuery.data ?? []).map((doc: Expense) => doc.amount || 0),
-      ),
-    [expensesQuery.data],
-  );
+  let content = <ActivityIndicator color={NEON.accent} accessibilityLabel="Loading" className="mt-10" />;
+  if (expenses && tags) {
+    content = (
+      <>
+        <CategoryCompositionBar expenses={expenses} />
+        <CategorySelectionNav />
+        <TabNav selectedTab={selectedTab} onChange={setSelectedTab} />
+        {selectedTab === "batch" ? (
+          <BatchOperationsPanel />
+        ) : expenses.length === 0 ? (
+          <NeonText font="medium" className="text-[17px] text-neon-muted">
+            No expenses this month.
+          </NeonText>
+        ) : selectedTab === "date" ? (
+          <DateTable expensesByDate={byDate} />
+        ) : (
+          <CategoryTable expenses={byCategory ?? new Map()} />
+        )}
+      </>
+    );
+  } else if (expensesQuery.isError || tagsQuery.isError) {
+    content = (
+      <>
+        <NeonText font="medium" className="text-[17px] text-neon-muted">
+          Could not load your expenses.
+        </NeonText>
+        <NeonButton
+          label="Try again"
+          onPress={() => {
+            expensesQuery.refetch();
+            tagsQuery.refetch();
+          }}
+          className="self-start"
+        />
+      </>
+    );
+  }
 
   return (
-    <>
-      <ThemedView className="relative flex-1 flex-col px-4 sm:px-0 gap-2">
-        <ThemedText type="h1" className="">
-          Expenses
-        </ThemedText>
-        <HeaderPanel
-          selectedMonth={selectedMonth}
-          setSelectedMonth={setSelectedMonth}
-          selectedYear={selectedYear}
-          setSelectedYear={setSelectedYear}
-          monthlyTotal={monthlyTotal}
-        />
-
-        {loading ? (
-          <View className="w-full h-96 flex justify-center items-center">
-            <Loader />
-          </View>
-        ) : (
-          <>
-            <CategoryCompositionBar expenses={expensesQuery.data} />
-
-            <CategorySelectionNav />
-
-            <Tabs
-              value={selectedTab}
-              className="flex-1"
-              onValueChange={(value: string) => setSelectedTab(value)}
-            >
-              <TabNav selectedTab={selectedTab} />
-
-              <ScrollView className="flex-1 " contentContainerClassName="pb-32">
-                <TabsContent value="date">
-                  <DateTable expensesByDate={sortedExpensesByDate} />
-                </TabsContent>
-                <TabsContent value="category">
-                  <CategoryTable
-                    expenses={sortedExpensesByCategory || new Map()}
-                  />
-                </TabsContent>
-                <TabsContent value="batch">
-                  <BatchOperationsPanel />
-                </TabsContent>
-              </ScrollView>
-            </Tabs>
-          </>
-        )}
-      </ThemedView>
-    </>
+    <NeonScreen title="Expenses">
+      <HeaderPanel
+        selectedMonth={selectedMonth}
+        setSelectedMonth={setSelectedMonth}
+        selectedYear={selectedYear}
+        setSelectedYear={setSelectedYear}
+        monthlyTotal={monthlyTotal}
+      />
+      {content}
+      {/* Keeps the end of the list clear of the add button. */}
+      <View className="h-16" />
+    </NeonScreen>
   );
 };
 

@@ -2,14 +2,14 @@ import { useRef } from "react";
 import { View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 
-import { ThemedText } from "@/components/styled-components/themed-text";
+import NeonText from "@/components/neon/NeonText";
 import { DaySlots } from "@/lib/types/hours";
 import { HourCategory } from "@/payload-types";
 import { needsWhiteText } from "@/util/hours/colors";
 import { formatSlotTime, getBlockLabels, SLOTS_PER_HOUR } from "@/util/hours/slots";
 import { cn } from "@/util/ui";
 
-export const VISIBLE_HOURS = 11;
+export const VISIBLE_HOURS = 10;
 
 type Props = {
   slots: DaySlots;
@@ -22,7 +22,7 @@ type Props = {
   onScroll: (startHour: number) => void;
   /** Slots from here on are still to come and cannot be painted. */
   lockedFrom: number;
-  /** The running slot, marked with a line. Undefined on past days. */
+  /** The running slot, marked with an edge. Undefined on past days. */
   nowSlot?: number;
   onDragStart: (slot: number) => void;
   onDragMove: (slot: number) => void;
@@ -104,7 +104,7 @@ const DayGrid = ({
   });
 
   return (
-    <View className="max-h-[462px] flex-1 flex-row gap-1.5">
+    <View className="max-h-[420px] flex-1 flex-row gap-1.5">
       <GestureDetector gesture={scrollPan}>
         {/* Reaches to the screen edge, because the numbers alone are narrow for a thumb. */}
         <View
@@ -122,9 +122,9 @@ const DayGrid = ({
         >
           {hours.map((hour) => (
             <View key={hour} className="flex-1 justify-center">
-              <ThemedText type="small" className={hour === nowHour ? "text-white" : "text-hours-muted"}>
+              <NeonText font="mono" className={cn("text-[14px]", hour === nowHour ? "text-neon-accent" : "text-neon-muted")}>
                 {String(hour).padStart(2, "0")}
-              </ThemedText>
+              </NeonText>
             </View>
           ))}
         </View>
@@ -164,9 +164,9 @@ const DayGrid = ({
                       <View
                         className={cn(
                           "flex-1",
-                          id !== null ? "bg-hours-muted" : isLocked ? "bg-hours-locked" : "bg-hours-cell",
-                          !joinsLeft && "rounded-l-[8px]",
-                          !joinsRight && "rounded-r-[8px]",
+                          id !== null ? "bg-neon-muted" : isLocked ? "bg-neon-locked" : "bg-neon-cell",
+                          !joinsLeft && "rounded-l-sharp",
+                          !joinsRight && "rounded-r-sharp",
                         )}
                         style={category && { backgroundColor: category.color }}
                       />
@@ -182,19 +182,19 @@ const DayGrid = ({
                       pointerEvents="none"
                       importantForAccessibility="no-hide-descendants"
                       accessibilityElementsHidden
-                      className="absolute inset-y-0 justify-center pl-2.5"
+                      className="absolute inset-y-0 justify-center pl-2"
                       style={{
                         left: `${((slot - rowStart) / SLOTS_PER_HOUR) * 100}%`,
                         width: `${(span / SLOTS_PER_HOUR) * 100}%`,
                       }}
                     >
-                      <ThemedText
-                        type="smallBold"
+                      <NeonText
+                        font="bold"
                         numberOfLines={1}
-                        className={needsWhiteText(color) ? "text-white" : "text-hours-ink"}
+                        className={cn("text-[16px]", needsWhiteText(color) ? "text-white" : "text-neon-page")}
                       >
                         {text}
-                      </ThemedText>
+                      </NeonText>
                     </View>
                   ))}
 
@@ -202,7 +202,7 @@ const DayGrid = ({
                   <View
                     testID="now-marker"
                     pointerEvents="none"
-                    className="absolute inset-y-px -ml-0.5 w-[3px] bg-white"
+                    className="absolute inset-y-px -ml-0.5 w-[3px] bg-neon-accent"
                     style={{ left: `${((nowSlot - rowStart) / SLOTS_PER_HOUR) * 100}%` }}
                   />
                 )}

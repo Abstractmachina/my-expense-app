@@ -93,7 +93,7 @@ export const THEME = {
   },
 };
 
-/** Colors of the Climbing screens and the tab bar as hex, for SVG and native views, which cannot use classes. */
+/** Colors of the neon screens and the tab bar as hex, for SVG and native views, which cannot use classes. */
 export const NEON = {
   page: "#0a0a0f",
   panel: "#14141f",
@@ -111,6 +111,9 @@ export const NEON = {
   danger: "#ff3b3b",
   band: "#33334f",
   picked: "#0f4650",
+  cell: "#1f1f30",
+  locked: "#0d0d14",
+  faint: "#7c7c98",
 };
 
 export const NAV_THEME: Record<"light" | "dark", Theme> = {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
-import { ThemedText } from "@/components/styled-components/themed-text";
+import NeonText from "@/components/neon/NeonText";
 import { useHourCategoriesQuery } from "@/lib/queries/hourCategoriesQueries";
 import { useHoursDaysQuery } from "@/lib/queries/hoursQueries";
 import { addDays, formatDayTitle, formatWeekTitle, getWeekDays, toDateKey, WEEKDAYS } from "@/util/hours/dates";
@@ -61,7 +61,11 @@ const WeekView = ({ now }: Props) => {
   }
 
   return (
-    <ScrollView className="flex-1" contentContainerClassName="gap-3.5">
+    <ScrollView
+      className="flex-1"
+      showsVerticalScrollIndicator={false}
+      contentContainerClassName="gap-2.5 px-5 pb-5"
+    >
       <SummaryCard
         title={formatWeekTitle(weekDays, todayKey)}
         total={formatSlotDuration(total)}
@@ -71,14 +75,14 @@ const WeekView = ({ now }: Props) => {
         onStep={openWeek}
       />
 
-      <View className="h-[236px]">
+      <View className="mt-1.5 h-[236px]">
         {[axisHours, axisHours / 2, 0].map((hour) => (
           <View
             key={hour}
-            className="absolute inset-x-0 border-t border-hours-line"
+            className="absolute inset-x-0 border-t border-neon-empty"
             style={{ top: CHART_HEIGHT * (1 - hour / axisHours) }}
           >
-            {hour > 0 && <ThemedText className="text-xs text-hours-muted">{hour}h</ThemedText>}
+            {hour > 0 && <NeonText font="mono" className="pt-[3px] text-[13px] leading-[15px] text-neon-muted">{hour}h</NeonText>}
           </View>
         ))}
         <View className="ml-7 flex-1 flex-row">
@@ -104,22 +108,17 @@ const WeekView = ({ now }: Props) => {
                   {segments.map(({ id, color }, position) => (
                     <View
                       key={id}
-                      className={position === 0 ? "rounded-t" : undefined}
+                      className={position === 0 ? "rounded-t-[1px]" : undefined}
                       style={{ backgroundColor: color, height: Math.max(3, (dayCounts[id] ?? 0) * slotHeight - 2) }}
                     />
                   ))}
                 </View>
                 <View className="h-9 justify-center">
-                  <ThemedText
-                    type="small"
-                    className={cn(
-                      "font-semibold text-hours-muted",
-                      isPicked && "text-white",
-                      isFuture && "opacity-75",
-                    )}
+                  <NeonText
+                    className={cn("text-[16px]", isPicked && "text-neon-accent", isFuture && "text-neon-faint")}
                   >
                     {WEEKDAYS[i]}
-                  </ThemedText>
+                  </NeonText>
                 </View>
               </Pressable>
             );
@@ -128,34 +127,32 @@ const WeekView = ({ now }: Props) => {
       </View>
 
       <View>
-        <View className="h-11 flex-row items-center justify-between border-b border-hours-line">
-          <ThemedText accessibilityRole="header" className="text-[15px] font-semibold text-hours-muted">
+        <View className="h-11 flex-row items-center justify-between border-b border-neon-accent/[0.22]">
+          <NeonText accessibilityRole="header" className="text-[18px]">
             {pickedDay ? `${formatDayTitle(pickedDay, todayKey)}, ${formatSlotDuration(listedTotal)}` : "Whole week"}
-          </ThemedText>
+          </NeonText>
           {pickedDay && (
             <Pressable
               onPress={() => setPickedDay(null)}
               accessibilityRole="button"
               className="h-11 justify-center pl-4"
             >
-              <ThemedText type="small" className="font-semibold text-hours-accent">
-                Show whole week
-              </ThemedText>
+              <NeonText className="text-[16px] underline">Show whole week</NeonText>
             </Pressable>
           )}
         </View>
         {categories.map(({ id, label, color }) => (
-          <View key={id} className="h-[46px] flex-row items-center gap-3 border-b border-hours-surface">
-            <View className="size-3 rounded" style={{ backgroundColor: color }} />
-            <ThemedText numberOfLines={1} className="flex-1 text-hours-text">
+          <View key={id} className="h-[46px] flex-row items-center gap-3 border-b border-neon-line">
+            <View className="size-3 rounded-[1px]" style={{ backgroundColor: color }} />
+            <NeonText numberOfLines={1} className="flex-1 text-[18px]">
               {label}
-            </ThemedText>
-            <ThemedText type="small" className="w-11 text-right text-hours-muted">
+            </NeonText>
+            <NeonText font="mono" className="w-11 text-right text-[15px] text-neon-muted">
               {Math.round(((counts[id] ?? 0) / (listedTotal || 1)) * 100)}%
-            </ThemedText>
-            <ThemedText className="w-[76px] text-right font-semibold text-hours-text">
+            </NeonText>
+            <NeonText font="mono" className="w-[84px] text-right text-[17px]">
               {formatSlotDuration(counts[id] ?? 0)}
-            </ThemedText>
+            </NeonText>
           </View>
         ))}
       </View>

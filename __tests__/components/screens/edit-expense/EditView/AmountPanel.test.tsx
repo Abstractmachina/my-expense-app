@@ -1,18 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-import AmountPanel from '@/components/screens/edit-expense/EditView/AmountPanel';
+import AmountPanel, { parseAmount } from '@/components/screens/edit-expense/EditView/AmountPanel';
 import {
   EditViewContext,
   EditViewContextProps,
 } from '@/components/screens/edit-expense/EditView/EditViewContext';
-
-// The theme imports global.css, which Jest cannot parse, so the themed view is stubbed.
-jest.mock('@/components/styled-components/themed-view', () => ({
-  ThemedView: ({ children }: { children: React.ReactNode }) => {
-    const { View: MockView } = jest.requireActual('react-native');
-    return <MockView>{children}</MockView>;
-  },
-}));
 
 /**
  * Renders the amount panel inside the edit-view context.
@@ -48,15 +40,20 @@ describe('AmountPanel', () => {
     expect(screen.getByDisplayValue('12.5')).toBeTruthy();
   });
 
-  it('commits the typed amount to the context on blur', async () => {
+  it('commits the amount while typing and tidies it on blur', async () => {
     const setAmount = jest.fn();
     await renderWith({ isNew: true, setAmount });
 
     await act(async () => fireEvent.changeText(screen.getByDisplayValue(''), '12.5'));
-    await act(async () => fireEvent(screen.getByDisplayValue('12.5'), 'blur'));
+    // Tapping Save does not blur the input, so the amount must be there already.
+    expect(setAmount).toHaveBeenLastCalledWith(12.5);
 
-    expect(setAmount).toHaveBeenCalledWith(12.5);
+    await act(async () => fireEvent(screen.getByDisplayValue('12.5'), 'blur'));
     expect(screen.getByDisplayValue('12.50')).toBeTruthy();
+  });
+
+  it('reads typed text as an amount', () => {
+    expect(['', '.', '12.', '.5', '0', '12.50'].map(parseAmount)).toEqual([null, null, 12, 0.5, 0, 12.5]);
   });
 
   it('ignores input with more than two decimals', async () => {
