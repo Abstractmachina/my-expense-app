@@ -33,11 +33,11 @@ const ChoiceGrid = ({ options, value, onChange, columns, isLeftAligned }: Props)
               accessibilityState={{ selected: isSelected }}
               className={cn(
                 "h-11 flex-1 items-center justify-center rounded-sharp bg-neon-option active:opacity-60",
-                isLeftAligned && "items-start px-3.5",
+                isLeftAligned && "items-start",
                 isSelected && "bg-neon-accent/[0.16]",
               )}
             >
-              <NeonText numberOfLines={1} className={cn("text-[17px]", isSelected && "text-neon-accent")}>
+              <NeonText numberOfLines={1} className={cn("text-[17px]", isLeftAligned && "px-3.5", isSelected && "text-neon-accent")}>
                 {option}
               </NeonText>
             </Pressable>

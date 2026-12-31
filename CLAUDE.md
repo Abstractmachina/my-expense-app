@@ -11,6 +11,7 @@ Current state:
 - **Overview** (home tab): summary figures for the current month's expenses.
 - **Expenses**: monthly list by date or category, plus add, edit and delete, all stored in Payload. The batch "Change Category" action is not finished: `updateExpenses()` always throws until its endpoint exists.
 - **Hours**: log productive hours by painting a day grid, with week and month summaries. Stored in Payload, and usable offline. Its categories are managed in the Payload admin panel.
+- **Climbing**: plan training cycles, log sessions and outdoor climbs, and follow the season. Runs on sample data kept on the phone until its backend collections are deployed.
 
 ## Behavior Guidelines
 
@@ -46,7 +47,7 @@ Package manager is pnpm (`pnpm-lock.yaml`). Scripts are thin wrappers around `ex
 
 ## Architecture
 
-**Routing.** expo-router with file-based routes under `src/app`. `package.json` sets `main` to `expo-router/entry`. `app.json` enables `typedRoutes` and `reactCompiler`. The tabs are in `src/app/(tabs)/`: `index`, `expenses` and `hours`. `src/app/edit-expense.tsx` is a modal over them (`?id=<id>` edits, no id adds). Route files stay thin; screens live in `src/components/screens/`.
+**Routing.** expo-router with file-based routes under `src/app`. `package.json` sets `main` to `expo-router/entry`. `app.json` enables `typedRoutes` and `reactCompiler`. The tabs are in `src/app/(tabs)/`: `index`, `expenses`, `hours` and `climbing` (a stack of its own: overview, `plan`, `day/[date]`, `goal`, `exercises`, `season`). `src/app/edit-expense.tsx` is a modal over them (`?id=<id>` edits, no id adds). Route files stay thin; screens live in `src/components/screens/`.
 
 **Auth gate (the core flow).** `src/app/_layout.tsx` reads the SecureStore key `backend_api_key` once, on mount:
 
@@ -72,12 +73,20 @@ Package manager is pnpm (`pnpm-lock.yaml`). Scripts are thin wrappers around `ex
 - **Offline:** saves are queued as React Query mutations and kept in AsyncStorage with the loaded months, so they survive a restart. Only hours and their categories do this; other queries use `networkMode: "always"`. Changing `SaveHoursVariables` or `HoursMonth` breaks what is already stored on the phone, so set a new `buster` in `persistOptions` (this drops unsent hours) or handle the old form.
 - Dragging the cells paints; dragging the hour numbers scrolls. Keep these two gestures separate.
 
+**Climbing.** Screens in `src/components/screens/climbing/`, pure logic in `src/util/climbing/`, shared look in `src/components/neon/`.
+
+- All cycles, sessions and climbs are one query. Change them only with `save()` from `useClimbing()`: it gets the latest data and returns the entries to store (null deletes). Screens update at once; a message shows Undo.
+- **Sample data:** `CLIMBING_SOURCE` (`src/lib/climbingSource.ts`) is `"mock"` unless `EXPO_PUBLIC_CLIMBING_SOURCE=live`. It is part of the query and mutation keys, so made-up entries never reach the real database. Go live only once `climbCycles`, `climbSessions` and `climbs` exist in the backend.
+- Saves are queued and kept like those of Hours, but are never given up, even if the backend refuses. Changing `ClimbingChange` or `ClimbingData` needs a new `buster` too.
+- On the overview, holding a day drags it and a quick swipe scrolls the page.
+
 **Theming.**
 
 - Colors are CSS variables in `src/global.css`, exposed as Tailwind classes in `tailwind.config.js` and used through NativeWind. `src/lib/theme.ts` mirrors the main palette, and a test checks that they match. `src/constants/theme.ts` only holds layout constants.
 - Use `ThemedText` / `ThemedView` and the Tailwind classes rather than hardcoded colors. `useTheme()` is deprecated.
 - The light palette (`bg-*`, `fg-*`, `primary-300` and so on) is still placeholder magenta. The `hours-*` colors are the same in both schemes, because that screen is always dark.
 - Write category color classes out in full (`CATEGORY_COLORS`), so Tailwind generates them.
+- Climbing uses the `neon-*` colors and fonts (`NeonText`). The `NEON` constant in `src/lib/theme.ts` mirrors them for SVG and native props, and a test checks that they match. Its session type colors are in `SESSION_TYPES`.
 - There is no web target. Don't add `.web.ts` / `.web.tsx` siblings.
 
 **Path aliases.** `@/*` maps to `src/*` and `@/assets/*` maps to `assets/*` (see `tsconfig.json`).

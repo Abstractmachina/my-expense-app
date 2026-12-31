@@ -11,6 +11,7 @@ import { blocksToSlots, emptyDay, fillSlots, slotsToBlocks } from '@/util/hours/
 // lucide-react-native and rn-primitives ship ES modules that Jest cannot load, so they are stubbed.
 jest.mock('lucide-react-native', () => ({}));
 jest.mock('@/components/rnr/icon', () => ({ Icon: () => null }));
+jest.mock('sonner-native', () => ({}));
 jest.mock('@/components/rnr/sonner', () => ({ Toaster: () => null }));
 jest.mock('@/components/informative/sendMessage', () => ({ sendMessage: jest.fn() }));
 // Gestures need native code, so the test calls the pan callbacks itself.

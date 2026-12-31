@@ -1,8 +1,20 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
 
+import { NEON } from '@/lib/theme';
+
 export default function AppTabs() {
   return (
-    <NativeTabs>
+    <NativeTabs
+      backgroundColor={NEON.control}
+      indicatorColor="transparent"
+      rippleColor={NEON.option}
+      tintColor={NEON.text}
+      iconColor={{ default: NEON.muted, selected: NEON.text }}
+      labelStyle={{
+        default: { color: NEON.muted, fontFamily: 'Rajdhani-Medium', fontSize: 13 },
+        selected: { color: NEON.text, fontFamily: 'Rajdhani-SemiBold', fontSize: 13 },
+      }}
+    >
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
@@ -19,6 +31,11 @@ export default function AppTabs() {
       <NativeTabs.Trigger name="hours">
         <NativeTabs.Trigger.Label>Hours</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="clock" md="schedule" />
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="climbing">
+        <NativeTabs.Trigger.Label>Climbing</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="mountain.2" md="landscape" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

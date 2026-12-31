@@ -1,7 +1,7 @@
 import { ArrowLeft } from "lucide-react-native";
 import { ReactNode } from "react";
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Edge, SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
 
 import { NEON } from "@/lib/theme";
@@ -10,6 +10,9 @@ import IconButton from "./IconButton";
 import NeonText from "./NeonText";
 
 const TITLE_GLOW = { textShadowColor: "rgba(0,240,255,0.5)", textShadowRadius: 10, textShadowOffset: { width: 0, height: 0 } };
+
+// On Android the tab bar already keeps clear of the bottom edge.
+const EDGES: Edge[] = Platform.OS === "android" ? ["top", "left", "right"] : ["top", "left", "right", "bottom"];
 
 type Props = {
   title: string;
@@ -35,7 +38,7 @@ type Props = {
  * @returns The screen.
  */
 const NeonScreen = ({ title, subtitle, onBack, actions, top, footer, isScrollable = true, children }: Props) => (
-  <SafeAreaView className="flex-1 bg-neon-page">
+  <SafeAreaView edges={EDGES} className="flex-1 bg-neon-page">
     <KeyboardAvoidingView behavior="padding" className="flex-1">
       <View className="w-full max-w-[430px] flex-1 gap-2.5 self-center pt-4">
         <View className={cn("h-[50px] flex-row items-center px-5", onBack && "pl-2")}>
@@ -58,7 +61,7 @@ const NeonScreen = ({ title, subtitle, onBack, actions, top, footer, isScrollabl
               {title}
             </NeonText>
             {subtitle !== undefined && (
-              <NeonText font="medium" numberOfLines={1} className="text-[16px] leading-[20px] text-neon-muted">
+              <NeonText font="medium" numberOfLines={1} adjustsFontSizeToFit className="text-[16px] leading-[20px] text-neon-muted">
                 {subtitle}
               </NeonText>
             )}

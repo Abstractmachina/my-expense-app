@@ -2,10 +2,14 @@ import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { persistQueryClientRestore, persistQueryClientSave } from '@tanstack/react-query-persist-client';
 import { addNetworkStateListener, getNetworkStateAsync } from 'expo-network';
 
+import { saveClimbingOptions } from '@/lib/mutations/climbingMutations';
 import { saveHoursDayOptions } from '@/lib/mutations/hoursMutations';
 import { createQueryClient, persistOptions, resumeSaves, watchConnection } from '@/lib/queryClient';
+import { climbingOptions } from '@/lib/queries/climbingQueries';
 import { hoursMonthOptions } from '@/lib/queries/hoursQueries';
+import { saveClimbing } from '@/lib/serverActions/climbingActions';
 import { saveHoursDay } from '@/lib/serverActions/hoursActions';
+import { EMPTY_CLIMBING } from '@/util/climbing/changes';
 import { emptyDay, fillSlots } from '@/util/hours/slots';
 
 jest.mock('expo-secure-store', () => ({}));
@@ -18,6 +22,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('@/components/informative/sendMessage', () => ({ sendMessage: jest.fn() }));
+jest.mock('sonner-native', () => ({}));
+jest.mock('@/lib/serverActions/climbingActions', () => ({ saveClimbing: jest.fn(async () => undefined) }));
 jest.mock('@/lib/serverActions/hoursActions', () => ({ saveHoursDay: jest.fn() }));
 
 const DAY = '2026-12-22';
@@ -73,6 +79,27 @@ describe('query client', () => {
     resumeSaves(client);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(jest.mocked(saveHoursDay).mock.calls).toEqual(strokes.map((slots) => [DAY, slots]));
+  });
+
+  it('keeps climbing entries over a restart and sends them once online', async () => {
+    onlineManager.setOnline(false);
+    const change = { sessions: { [DAY]: null } };
+    const before = createQueryClient();
+    before.setQueryData(climbingOptions.queryKey, EMPTY_CLIMBING);
+    before.getMutationCache().build(before, before.defaultMutationOptions(saveClimbingOptions)).execute(change).catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await persistQueryClientSave({ queryClient: before, ...persistOptions });
+
+    const after = createQueryClient();
+    await persistQueryClientRestore({ queryClient: after, ...persistOptions });
+    expect(after.getQueryData(climbingOptions.queryKey)).toEqual(EMPTY_CLIMBING);
+    after.mount();
+    resumeSaves(after);
+    expect(saveClimbing).not.toHaveBeenCalled();
+    onlineManager.setOnline(true);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(saveClimbing).toHaveBeenCalledWith(change);
+    after.unmount();
   });
 
   it('only lets hours wait for a connection', () => {
